@@ -1,0 +1,499 @@
+# REST API Specification
+
+Base URL: /api/v1
+Transport: HTTP with JSON.
+Recommended server: Axum and Tokio.
+
+This document defines the MVP contract.
+The implementation must supply matching OpenAPI 3.1 documentation.
+
+## 1. Common conventions
+
+- Instrument IDs are canonical UUID v7 strings.
+- Timestamps and signed i64 prices/quantities use decimal JSON strings.
+- Large row counters and byte sizes use decimal JSON strings.
+- Small counts, scale values and page limits may be JSON numbers.
+- Time ranges are half-open [from, to).
+- Partition IDs are canonical storage partition names.
+- Segment IDs are strings, unique within a partition.
+- Responses must not expose absolute filesystem paths.
+- Unknown fields in write bodies should be rejected.
+- Error responses must follow one documented structure.
+- Limit body size, batch rows, query rows, concurrent requests
+  and response size.
+
+## 2. Endpoint inventory
+
+| Method | Path |
+|---|---|
+| POST | /api/v1/instruments |
+| GET | /api/v1/instruments |
+| GET | /api/v1/instruments/{uuid} |
+| POST | /api/v1/trades |
+| GET | /api/v1/trades/{uuid} |
+| GET | /api/v1/storage/datasets |
+| GET | /api/v1/storage/stats |
+| GET | /api/v1/storage/trades/{uuid}/stats |
+| GET | /api/v1/storage/trades/{uuid}/partitions |
+| GET | /api/v1/storage/trades/{uuid}/segments |
+| GET | /api/v1/storage/trades/{uuid}/partitions/{partition}/segments |
+| GET | /api/v1/storage/trades/{uuid}/partitions/{partition}/segments/{segment} |
+| POST | /api/v1/storage/flush |
+| GET | /health/live |
+| GET | /health/ready |
+| GET | /metrics |
+
+No destructive public endpoint is required in MVP.
+
+## 3. Instrument management
+
+### POST /api/v1/instruments
+
+Request:
+
+    {
+      "uuid": "019b2a1c-7f10-7000-8000-123456789abc",
+      "price_scale": 8,
+      "quantity_scale": 6
+    }
+
+Responses:
+- 201 Created: instrument registered.
+- 200 OK: identical registration already exists.
+- 409 Conflict: existing UUID has different scales.
+- 400 Bad Request: invalid UUID or scale.
+
+Successful response returns the instrument metadata.
+
+Persist metadata before returning success.
+
+### GET /api/v1/instruments
+
+Parameters: limit, cursor.
+
+Response:
+
+    {
+      "items": [
+        {
+          "uuid": "019b2a1c-7f10-7000-8000-123456789abc",
+          "price_scale": 8,
+          "quantity_scale": 6
+        }
+      ],
+      "next_cursor": null
+    }
+
+### GET /api/v1/instruments/{uuid}
+
+Return the registered instrument metadata or 404.
+
+## 4. Batch write
+
+### POST /api/v1/trades
+
+Request:
+
+    {
+      "instrument_id": "019b2a1c-7f10-7000-8000-123456789abc",
+      "trades": [
+        {
+          "exchange_ts": "1797465600000000000",
+          "receive_ts": "1797465600001000000",
+          "price": "105000000",
+          "quantity": "15000",
+          "side": "buy",
+          "trade_id": "exchange-trade-001"
+        }
+      ]
+    }
+
+Side values: buy, sell, unknown.
+
+Validate the complete request before write processing starts.
+
+The example assumes the timestamp is within the current
+retention window.
+
+Successful response:
+
+    {
+      "accepted": 1,
+      "rejected": 0,
+      "durability": "buffered"
+    }
+
+HTTP 200 means all indicated rows were accepted into the write path.
+It does not imply fsync or crash-safe durability.
+
+If operating errors cause partial acceptance, return a structured
+error that reports accepted input positions or ranges explicitly.
+
+Example:
+
+    {
+      "error": {
+        "code": "PARTIAL_WRITE",
+        "message": "Storage capacity exceeded",
+        "retryable": true
+      },
+      "accepted": 2,
+      "rejected": 1,
+      "accepted_ranges": [
+        {"start": 0, "end": 2}
+      ]
+    }
+
+Positions are zero-based, end exclusive.
+
+The client must understand that a lost HTTP response leaves
+acceptance uncertain. Blind retries may introduce duplicates.
+
+For the MVP, prefer accepting a fully validated batch atomically
+into bounded memory where practical, while documenting that this
+is not durable transactional storage.
+
+## 5. Range query
+
+### GET /api/v1/trades/{uuid}
+
+Parameters:
+
+| Parameter | Meaning |
+|---|---|
+| from | Required exchange_ts lower bound |
+| to | Required exchange_ts exclusive upper bound |
+| columns | Optional comma-separated field names |
+| limit | Maximum returned records |
+| cursor | Opaque continuation token |
+
+Require from < to.
+
+Default projection: all trade fields.
+Allowed columns: exchange_ts, receive_ts, price, quantity, side,
+trade_id.
+
+Example:
+
+    GET /api/v1/trades/{uuid}?from=1797465600000000000&to=1797469200000000000&columns=exchange_ts,price&limit=1000
+
+Response:
+
+    {
+      "instrument_id": "019b2a1c-7f10-7000-8000-123456789abc",
+      "count": 1,
+      "columns": ["exchange_ts", "price"],
+      "trades": [
+        {
+          "exchange_ts": "1797465600000000000",
+          "price": "105000000"
+        }
+      ],
+      "next_cursor": null
+    }
+
+Only selected columns appear in each record.
+The engine may internally read exchange_ts even if not selected.
+
+Clients obtain fixed-point scales through the instrument endpoint.
+
+### Pagination
+
+Order results by exchange_ts, segment identity and logical row ordinal
+within a fixed visibility revision.
+
+Use opaque cursors that bind the query, instrument and revision.
+
+If the relevant visibility revision changes between pages,
+return 409 CURSOR_STALE and require a fresh query.
+
+This intentionally avoids persistent snapshot sessions in MVP.
+It can cause cursor retries on actively written instruments.
+Historical pagination and a future streaming transport may reduce
+that limitation.
+
+Do not paginate by timestamp alone: multiple rows can share a timestamp.
+
+Enforce a response-byte budget as well as a row limit.
+
+## 6. Storage inspection API
+
+Inspection data must come from consistent catalog snapshots.
+Do not perform a full filesystem scan or decompress rows per request.
+
+### GET /api/v1/storage/datasets
+
+    {
+      "items": [
+        {"name": "trades", "layout_version": 1, "schema_version": 1}
+      ]
+    }
+
+### GET /api/v1/storage/stats
+
+Return aggregate engine statistics, including:
+
+- uptime_seconds
+- instrument_count
+- partition_count
+- segment counts by lifecycle state
+- compression counts by compression state
+- committed_rows
+- buffered_rows
+- logical_data_bytes
+- current_generation_bytes
+- retired_generation_bytes
+- temporary_bytes
+- disk_available_bytes
+- managed_memory_bytes
+- memory_budget_bytes
+- compression_queue_size
+- maintenance state
+
+Sealed and compressed are separate concepts.
+Do not sum cross-category counts as if mutually exclusive.
+
+Disk values must document whether they refer to file lengths,
+actual allocated blocks or OS-reported available capacity.
+
+### GET /api/v1/storage/trades/{uuid}/stats
+
+Return the same instrument-specific row, partition, segment
+and size statistics where applicable.
+
+### GET /api/v1/storage/trades/{uuid}/partitions
+
+Parameters: from, to, limit, cursor.
+
+Each partition item includes:
+
+- id
+- start_ts
+- end_ts
+- segment_count
+- active_segment_count
+- compressed_segment_count
+- committed_rows
+- buffered_rows
+- current_generation_bytes
+- logical_data_bytes
+
+Empty or missing intervals are not evidence of missing market trades.
+
+### GET /api/v1/storage/trades/{uuid}/segments
+
+Parameters:
+- from, to
+- partition
+- state
+- compression_state
+- compressed
+- limit, cursor
+
+Example:
+
+    {
+      "items": [
+        {
+          "id": "000001",
+          "partition": "2026-12-17T00-00-00Z",
+          "generation": 2,
+          "state": "sealed",
+          "compression_state": "compressed",
+          "committed_rows": "1000000",
+          "buffered_rows": "0",
+          "row_count": "1000000",
+          "min_exchange_ts": "1797465600000000000",
+          "max_exchange_ts": "1797469199999999999",
+          "logical_data_bytes": "52000000",
+          "current_generation_bytes": "14000000"
+        }
+      ],
+      "next_cursor": null
+    }
+
+Numeric values above are illustrative, not measurements.
+
+### GET /api/v1/storage/trades/{uuid}/partitions/{partition}/segments
+
+Same response format and filters, scoped to one partition.
+
+### GET /api/v1/storage/trades/{uuid}/partitions/{partition}/segments/{segment}
+
+Return detailed segment information.
+
+Required fields:
+
+- id, partition, generation
+- layout_version, format_version, schema_version
+- state, compression_state
+- created_at, sealed_at
+- committed_rows, buffered_rows, row_count
+- min_exchange_ts, max_exchange_ts
+- sorted
+- compression codec and level
+- original and current column sizes
+- compression ratio, when defined
+- time/index entry counts and sizes
+- integrity status
+- per-column descriptors
+- retired generation count and bytes, if present
+
+Example:
+
+    {
+      "id": "000001",
+      "partition": "2026-12-17T00-00-00Z",
+      "generation": 2,
+      "layout_version": 1,
+      "format_version": 1,
+      "schema_version": 1,
+      "state": "sealed",
+      "compression_state": "compressed",
+      "committed_rows": "1000000",
+      "buffered_rows": "0",
+      "row_count": "1000000",
+      "sorted": true,
+      "compression": {
+        "codec": "zstd",
+        "level": 1
+      },
+      "indexes": {
+        "time": {
+          "type": "sparse_min_max",
+          "entries": 123,
+          "block_rows_max": 8192,
+          "size_bytes": "3936"
+        },
+        "integrity": {
+          "algorithm": "crc32"
+        },
+        "compression": {
+          "available": true,
+          "entries": 738
+        }
+      },
+      "columns": [
+        {
+          "name": "price",
+          "type": "i64",
+          "original_bytes": "8000000",
+          "encoded_bytes": "1800000",
+          "codec": "zstd"
+        }
+      ]
+    }
+
+The example omits other column descriptors for brevity.
+The implemented endpoint must return them all.
+
+### Row count semantics
+
+committed_rows:
+    Published disk row prefix.
+
+buffered_rows:
+    Accepted rows visible from the memory buffer but not yet part
+    of the committed prefix.
+
+row_count:
+    committed_rows + buffered_rows at the catalog snapshot.
+
+committed_rows does not mean fsync was completed.
+
+### Segment state
+
+- active
+- sealing
+- sealed
+- deleting
+- corrupted
+
+### Compression state
+
+- uncompressed
+- queued
+- compressing
+- compressed
+- failed
+
+Empty time ranges and unavailable ratios are represented as null.
+
+## 7. System and maintenance
+
+### POST /api/v1/storage/flush
+
+Optional scope:
+
+    {"instrument_id": "019b2a1c-7f10-7000-8000-123456789abc"}
+
+Empty object means all instruments.
+
+Flush accepted records up to the captured write boundary.
+
+Return explicit success or partial failure.
+Do not imply durable fsync unless the response states what was synced.
+
+Limit parallel manual flush operations.
+
+### GET /health/live
+
+200 if the server process is running.
+
+### GET /health/ready
+
+200 if the engine is initialized and ready.
+503 when not initialized, shutting down or critically degraded.
+
+### GET /metrics
+
+Prometheus-compatible metrics.
+Do not include instrument UUIDs as default labels.
+
+## 8. Error contracts
+
+    {
+      "error": {
+        "code": "INVALID_TIME_RANGE",
+        "message": "from must be less than to",
+        "retryable": false
+      }
+    }
+
+| HTTP status | Example codes |
+|---|---|
+| 400 | INVALID_UUID, INVALID_TIMESTAMP, INVALID_CURSOR |
+| 401 | UNAUTHORIZED |
+| 403 | FORBIDDEN |
+| 404 | INSTRUMENT_NOT_FOUND, SEGMENT_NOT_FOUND |
+| 409 | METADATA_CONFLICT, CURSOR_STALE |
+| 413 | BATCH_TOO_LARGE, REQUEST_TOO_LARGE |
+| 422 | DATA_OUTSIDE_RETENTION, INVALID_TRADE |
+| 429 | BACKPRESSURE, TOO_MANY_REQUESTS |
+| 500 | STORAGE_IO_ERROR, CORRUPTED_SEGMENT, PARTIAL_WRITE |
+| 503 | ENGINE_UNAVAILABLE, SHUTTING_DOWN |
+| 507 | INSUFFICIENT_STORAGE |
+
+Do not leak internal file paths, secrets or stack traces.
+
+## 9. API security
+
+Default host: 127.0.0.1.
+
+Use an optional configured bearer credential for trusted API clients.
+If listening on a non-loopback address, require authentication or
+explicitly approved isolated-network deployment configuration.
+
+Protect admin endpoints, inspection details and metrics.
+
+TLS may be terminated by an external reverse proxy.
+Do not expose an unauthenticated engine directly to the Internet.
+
+## 10. Future transport
+
+ZeroMQ is a future adapter.
+
+Keep commands and result semantics independent of HTTP.
+Use versioned contracts that can support future binary encoding.
+
+Do not add ZeroMQ dependencies in MVP.

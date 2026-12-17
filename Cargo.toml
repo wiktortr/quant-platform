@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["crates/market-types", "crates/market-storage", "crates/market-protocol", "crates/market-client", "services/market-data-server"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+
+[workspace.dependencies]
+market-types = { path = "crates/market-types" }
+market-storage = { path = "crates/market-storage" }
+market-protocol = { path = "crates/market-protocol" }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+toml = "0.8"
+uuid = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

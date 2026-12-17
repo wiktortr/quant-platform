@@ -1,0 +1,187 @@
+# Configuration
+
+## 1. Configuration sources
+
+Priority, highest first:
+
+1. Environment variables.
+2. Selected TOML configuration file.
+3. Built-in defaults.
+
+The config file is selected by --config PATH, then MARKET_CONFIG_PATH,
+then configs/default.toml.
+
+Load and validate configuration before binding the REST listener.
+
+Restart is required for configuration changes.
+Hot reload is outside MVP.
+
+## 2. Environment variables
+
+Prefix: MARKET__
+Nested separator: double underscore.
+
+Examples:
+
+    MARKET_CONFIG_PATH=/app/configs/production.toml
+    MARKET__SERVER__HOST=0.0.0.0
+    MARKET__SERVER__PORT=8080
+    MARKET__STORAGE__DATA_DIR=/data
+    MARKET__STORAGE__MEMORY_BUDGET_MB=256
+    MARKET__DATASETS__TRADES__PARTITIONING__INTERVAL=1h
+    MARKET__DATASETS__TRADES__COMPRESSION__ENABLED=true
+    MARKET__DATASETS__TRADES__RETENTION__DURATION=30d
+
+Supply the optional API bearer credential through a separate
+secret environment variable:
+
+    MARKET_API_TOKEN
+
+Never place credentials into version-controlled config samples.
+Do not log resolved secrets.
+
+## 3. Units and parsing
+
+- Duration suffixes: ns, us, ms, s, m, h, d, w.
+- d = 24 hours; w = 7 days.
+- Partition intervals must be positive whole seconds.
+- Configuration fields ending in _mb use MiB (1,048,576 bytes).
+- Fields ending in _bytes use bytes.
+- Persistent time fields use signed Unix nanoseconds.
+- Reject overflow, invalid units and impossible combinations.
+- Reject unknown configuration keys to detect misspellings.
+
+## 4. Configuration reference
+
+| Section | Responsibility |
+|---|---|
+| server | Listener, authentication policy, request/query limits |
+| storage | Root directory, I/O, memory, lifecycle |
+| datasets.trades | Schema and record limits |
+| datasets.trades.partitioning | Partition width and UTC |
+| datasets.trades.buffer | Per-buffer thresholds |
+| datasets.trades.segment | Physical rotation and block size |
+| datasets.trades.compression | Codec, delay and workers |
+| datasets.trades.retention | Retention and check frequency |
+| maintenance | Worker queue and free-space limits |
+| logging | Log level and output format |
+| metrics | Metrics endpoint |
+
+See configs/default.toml for initial values.
+
+## 5. Storage and memory validation
+
+- All limits must be positive where applicable.
+- Maintenance reservation must be smaller than total memory budget.
+- Buffer and query work must fit in the remaining managed budget.
+- A single accepted record must fit configured record limits.
+- A compression/decompression block must fit its reservation.
+- Reject configurations that cannot make progress under their
+  own declared memory limits.
+- Open-file and mapping limits must be enforced globally.
+- Engine may flush or rotate before a nominal threshold when
+  necessary for safety.
+
+## 6. Partition changes
+
+Persist the chosen interval, anchor and layout version in layout.toml.
+
+Changing partition interval for an existing layout must fail
+startup with a clear migration-required error.
+
+Changing segment size or block size affects future segments.
+Existing segments keep their recorded descriptors.
+
+No migration tool is required in MVP.
+
+## 7. Compression and retention
+
+Compression delay is measured from sealing time.
+
+A sealed segment becomes eligible when that delay has elapsed.
+Workers process eligible segments periodically.
+
+Retention uses the current wall-clock time and exchange_ts:
+
+    cutoff = now_utc_ns - retention_duration_ns
+
+Reject newly written trades older than cutoff.
+
+Delete only fully expired segments, coordinating with readers,
+active writes and compression.
+
+Changing retention to a shorter duration can permanently delete
+historical files after restart. Document this clearly.
+
+## 8. Durability configuration
+
+sync_on_flush defaults to false.
+The normal buffered API acknowledgement remains non-durable.
+
+sync_on_seal defaults to true.
+
+Generation replacement and retirement metadata must use the
+safe publication protocol regardless of normal flush policy.
+
+Operational documentation must explain what each setting actually
+synchronizes and which failures can still lose accepted data.
+
+## 9. Docker
+
+The implementation must provide:
+
+    infrastructure/docker/market-data-server/Dockerfile
+    infrastructure/compose/compose.yaml
+
+Use a multi-stage release build with pinned Rust toolchain.
+Run the resulting binary as a non-root user.
+
+Compose must include:
+- Persistent data volume.
+- Configuration mount.
+- Environment variables.
+- Health check.
+- Resource limit examples.
+- Graceful shutdown configuration.
+- Correct relative build context from the compose file location.
+
+For Docker, bind the server to 0.0.0.0 inside the container.
+Publish its port to localhost by default.
+Supply authentication or explicitly configure an isolated trusted network.
+
+Do not add PostgreSQL, Redis, Kafka or ZeroMQ services.
+
+Expected launch command after implementation:
+
+    docker compose -f infrastructure/compose/compose.yaml up --build
+
+## 10. M1 implementation coverage
+
+The bootstrap CLI loads and validates the complete default configuration.
+Selected files must exist; partial TOML files inherit built-in defaults.
+Unknown keys are rejected at every level, including environment override
+paths. Environment values use the field's type: strings remain literal,
+integers are decimal and booleans are `true` or `false`.
+Files larger than 1 MiB are rejected and file reads are capped accordingly.
+Durations are integer values checked against the signed i64 nanosecond range.
+The host is an IPv4 or IPv6 address. Read modes are `mmap` and `buffered`;
+Zstd configuration levels are 1 through 22. These are configuration values,
+not implemented I/O or compression modes in M1.
+
+Validation checks positive limits and operational intervals, supported
+versions, UTC whole-second partitions, required sorting on seal, memory
+reservation relationships, frame size limits and non-loopback listener
+policy. Compression delay alone may be zero.
+
+For static payload feasibility checks, a worst-case logical row occupies
+`41 + max_trade_id_bytes` bytes (including its offset). One maximum batch,
+concurrent maximum query payloads and one maximum buffer must fit the
+foreground budget. Two logical blocks per compression worker must fit the
+maintenance reserve. These checks exclude Rust allocation overhead, catalog
+memory, JSON encoding and codec workspace. Runtime memory reservations,
+backpressure and actual I/O resource enforcement belong to later milestones;
+M1 does not claim that these checks alone enforce process memory usage.
+
+The optional bearer token is consulted only to validate listener policy.
+It is not retained in the configuration or included in Debug output. Actual
+HTTP authentication and listener startup are implemented in M6.

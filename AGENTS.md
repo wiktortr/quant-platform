@@ -1,0 +1,121 @@
+# AGENTS.md
+
+## Project
+
+Market Data Storage Engine (MDSE).
+High-performance specialized market data storage engine in Rust.
+
+Current implementation scope: Phase 1 — Storage Engine MVP.
+
+## Mandatory reading
+
+Before modifying the repository, read:
+
+1. docs/requirements.md
+2. docs/architecture.md
+3. docs/storage-format.md
+4. docs/api.md
+5. docs/configuration.md
+6. docs/benchmarks.md
+7. docs/testing.md
+8. docs/roadmap.md
+9. docs/decisions/
+10. configs/default.toml
+
+## Non-negotiable requirements
+
+- Rust stable and Cargo Workspace.
+- Single-node architecture.
+- Trades dataset only.
+- No PostgreSQL or external metadata database.
+- No WAL.
+- Instrument identity is UUID v7.
+- Minimal local instrument metadata.
+- Price and quantity are fixed-point i64.
+- Physical columnar storage.
+- Each column is stored in a separate binary file.
+- No instrument UUID inside segment files.
+- Indexes must be stored outside column files.
+- Use committed_rows to coordinate column visibility.
+- Use segment generations and CURRENT for safe replacement.
+- REST API is the initial network transport.
+- Storage inspection endpoints are mandatory.
+- ZeroMQ is a future transport, not an MVP dependency.
+- Storage engine must remain transport-independent.
+- All buffers and queues must be bounded.
+- Configuration through TOML files and environment variables.
+- Docker, tests, benchmarks and documentation are required.
+
+## Implementation rules
+
+- Follow the roadmap and implement one milestone at a time.
+- Do not silently expand the project scope.
+- Do not introduce external databases, Kafka or Redis.
+- Do not replace the storage engine with an existing database.
+- Prefer straightforward Rust over speculative optimization.
+- Keep unsafe code isolated, minimal and documented.
+- Validate all untrusted inputs and binary offsets.
+- Use checked arithmetic where overflow is possible.
+- Do not panic during normal error handling.
+- Do not use unwrap/expect on external input.
+- Do not use unbounded channels or unbounded query buffers.
+- Preserve backward compatibility with published storage formats.
+- Never silently ignore corrupted records or segments.
+- Do not claim durability that is not implemented.
+- Do not claim benchmark results that have not been measured.
+- Do not create empty crates for future services.
+- Avoid unrelated refactoring.
+
+## Dependency rules
+
+market-types must not depend on other internal crates.
+
+market-storage may depend on market-types but not on HTTP,
+Axum, ZeroMQ, exchange connectors or the server application.
+
+market-protocol contains transport-neutral API contracts.
+
+market-client provides the external client implementation.
+
+market-data-server composes the storage engine and transport.
+
+## Quality gates
+
+Before completing a milestone, run where applicable:
+
+    cargo fmt --all -- --check
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
+    cargo test --workspace --all-features
+    cargo build --workspace --release
+
+If a command cannot be executed, report the reason.
+
+## Architecture changes
+
+Changes to these items require explicit approval:
+
+- Binary storage format.
+- Public API contracts.
+- Instrument identity and scales.
+- Segment publication and recovery protocol.
+- Partition naming and layout version.
+- Meaning of committed_rows.
+- Durability guarantees.
+- MVP scope.
+
+Use an Architecture Decision Record for material changes.
+
+If documentation is inconsistent, stop the affected work and
+identify the conflict. Do not silently choose incompatible
+interpretations.
+
+## Completion report
+
+For every milestone report:
+
+1. Implemented functionality.
+2. Changed files and architectural decisions.
+3. Executed tests and actual results.
+4. Benchmark results, if measured.
+5. Remaining limitations.
+6. Next recommended milestone.

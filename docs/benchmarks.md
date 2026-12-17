@@ -1,0 +1,148 @@
+# Benchmark Specification
+
+## 1. Principles
+
+Correctness must be established before performance optimization.
+
+Benchmark the storage library independently from HTTP transport.
+
+Use release builds, reproducible data and documented configurations.
+
+Preferred tools:
+- Criterion for microbenchmarks.
+- Dedicated Rust executable for sustained/stress workloads.
+- OS-level CPU, memory, disk and page-fault measurements.
+
+Do not report invented benchmark results.
+
+## 2. Test datasets
+
+| Dataset | Rows |
+|---|---:|
+| Small | 100,000 |
+| Medium | 1,000,000 |
+| Large | 10,000,000 |
+| Stress | 100,000,000 |
+
+Stress is optional and resource-dependent.
+
+Use deterministic seeded generation with:
+- Multiple UUID v7 instruments.
+- Realistic uneven instrument activity.
+- Irregular event timestamps.
+- Repeated prices and quantities.
+- Variable trade-ID lengths.
+- Duplicate timestamps.
+- Late and out-of-order trades.
+
+Benchmark timestamps must be compatible with retention or
+retention must be explicitly disabled.
+
+Publish generator version and seed.
+
+## 3. Write benchmark matrix
+
+| Scenario | Variants |
+|---|---|
+| Batch ingestion | 1, 100, 1000, 8192, 100000 rows |
+| Instruments | 1, 10, 100 |
+| Ordering | Ordered, mixed, late trades |
+| Write interface | Storage library, REST |
+| Durability | Buffered, periodic synchronized flush |
+| Maintenance | Disabled, compression enabled |
+| Duration | Short microbenchmark, sustained workload |
+
+Measure separately:
+- RAM acceptance.
+- Disk flush completion.
+- Synchronized disk publication.
+- Segment sealing and sorting cost.
+
+## 4. Read benchmark matrix
+
+- 1000, 100000 and 1000000 rows.
+- Recent buffered rows.
+- Raw immutable segments.
+- Compressed segments.
+- Multiple partitions and overlapping segments.
+- Single-column projection.
+- Timestamp plus price.
+- All columns including variable-width IDs.
+- mmap versus buffered/positional I/O.
+- Warm cache versus cold or documented cold-like cache.
+- Concurrent writes and reads.
+- Concurrent compression and reads.
+- With and without relevant time-index pruning.
+
+Use a defined query range and selectivity.
+Record how many candidate segments/blocks were examined.
+
+Validate sampled results against a reference scan.
+
+## 5. Compression benchmark matrix
+
+- Zstd levels 1, 3 and 6.
+- Different block sizes.
+- Per-column compression ratio.
+- Whole-segment logical-to-physical ratio.
+- Compression and decompression throughput.
+- CPU and peak memory.
+- Impact on ingest and query latency.
+- Temporary disk-space amplification.
+- Cost of the retained source generation.
+
+Do not compare ratios that exclude trade ID offsets or indexes
+without clearly labeling the measurement boundary.
+
+## 6. Metrics
+
+- records/s and MB/s.
+- p50, p95 and p99 latency.
+- CPU wall-clock and process time.
+- RSS and peak RSS.
+- Controlled engine allocations.
+- Page faults.
+- Disk throughput and I/O operation counts.
+- File descriptor count.
+- Catalog build/startup time.
+- Index size.
+- Compression ratio.
+- Background maintenance duration.
+
+## 7. Initial performance goals
+
+These targets are hypotheses, not acceptance guarantees.
+
+| Metric | Initial target |
+|---|---|
+| Buffered library throughput | 100,000 trades/s |
+| Small buffered batch p99 | Below 1 ms |
+| Warm range query, 1000 rows | Below 10 ms |
+| Managed memory budget | 256 MiB default |
+| Compression ratio | 2:1 on representative datasets |
+
+Any failure to meet a target requires a measured explanation,
+profiling evidence and proposed next optimization.
+
+Do not optimize at the cost of correctness or unbounded memory.
+
+## 8. Required benchmark report
+
+Include:
+- Git commit.
+- Date.
+- Rust version and build options.
+- OS and filesystem.
+- CPU and RAM.
+- Storage hardware.
+- Configuration.
+- Dataset characteristics and seed.
+- Workload duration.
+- Batch sizes and concurrency.
+- Cache method.
+- Durability policy.
+- Numerical results and units.
+- Limitations and bottlenecks.
+
+Store actual results under benchmarks/results/.
+Update the README with reproducible commands.

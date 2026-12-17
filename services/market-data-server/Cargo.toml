@@ -1,0 +1,16 @@
+[package]
+name = "market-data-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+market-types.workspace = true
+market-storage.workspace = true
+market-protocol.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
