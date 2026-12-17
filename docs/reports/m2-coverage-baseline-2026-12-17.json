@@ -1,0 +1,191 @@
+{
+  "scope": "market-storage production sources, existing tests before new unit modules were enabled; existing test bodies relocated out of production files",
+  "files": [
+    {
+      "file": "crates/market-storage/src/buffer.rs",
+      "summary": {
+        "lines": {
+          "count": 121,
+          "covered": 113,
+          "percent": 93.38842975206612
+        },
+        "functions": {
+          "count": 11,
+          "covered": 10,
+          "percent": 90.9090909090909
+        },
+        "regions": {
+          "count": 221,
+          "covered": 194,
+          "notcovered": 27,
+          "percent": 87.78280542986425
+        }
+      }
+    },
+    {
+      "file": "crates/market-storage/src/column/reader.rs",
+      "summary": {
+        "lines": {
+          "count": 124,
+          "covered": 123,
+          "percent": 99.19354838709677
+        },
+        "functions": {
+          "count": 8,
+          "covered": 8,
+          "percent": 100.0
+        },
+        "regions": {
+          "count": 247,
+          "covered": 223,
+          "notcovered": 24,
+          "percent": 90.2834008097166
+        }
+      }
+    },
+    {
+      "file": "crates/market-storage/src/column/writer.rs",
+      "summary": {
+        "lines": {
+          "count": 18,
+          "covered": 18,
+          "percent": 100.0
+        },
+        "functions": {
+          "count": 1,
+          "covered": 1,
+          "percent": 100.0
+        },
+        "regions": {
+          "count": 49,
+          "covered": 42,
+          "notcovered": 7,
+          "percent": 85.71428571428571
+        }
+      }
+    },
+    {
+      "file": "crates/market-storage/src/config.rs",
+      "summary": {
+        "lines": {
+          "count": 35,
+          "covered": 35,
+          "percent": 100.0
+        },
+        "functions": {
+          "count": 7,
+          "covered": 7,
+          "percent": 100.0
+        },
+        "regions": {
+          "count": 58,
+          "covered": 58,
+          "notcovered": 0,
+          "percent": 100.0
+        }
+      }
+    },
+    {
+      "file": "crates/market-storage/src/filesystem.rs",
+      "summary": {
+        "lines": {
+          "count": 55,
+          "covered": 52,
+          "percent": 94.54545454545455
+        },
+        "functions": {
+          "count": 6,
+          "covered": 6,
+          "percent": 100.0
+        },
+        "regions": {
+          "count": 103,
+          "covered": 86,
+          "notcovered": 17,
+          "percent": 83.49514563106796
+        }
+      }
+    },
+    {
+      "file": "crates/market-storage/src/metadata/registry.rs",
+      "summary": {
+        "lines": {
+          "count": 143,
+          "covered": 136,
+          "percent": 95.1048951048951
+        },
+        "functions": {
+          "count": 9,
+          "covered": 9,
+          "percent": 100.0
+        },
+        "regions": {
+          "count": 262,
+          "covered": 225,
+          "notcovered": 37,
+          "percent": 85.87786259541986
+        }
+      }
+    },
+    {
+      "file": "crates/market-storage/src/partition.rs",
+      "summary": {
+        "lines": {
+          "count": 55,
+          "covered": 52,
+          "percent": 94.54545454545455
+        },
+        "functions": {
+          "count": 7,
+          "covered": 6,
+          "percent": 85.71428571428571
+        },
+        "regions": {
+          "count": 75,
+          "covered": 69,
+          "notcovered": 6,
+          "percent": 92.0
+        }
+      }
+    },
+    {
+      "file": "crates/market-storage/src/segment.rs",
+      "summary": {
+        "lines": {
+          "count": 61,
+          "covered": 59,
+          "percent": 96.72131147540983
+        },
+        "functions": {
+          "count": 6,
+          "covered": 6,
+          "percent": 100.0
+        },
+        "regions": {
+          "count": 89,
+          "covered": 79,
+          "notcovered": 10,
+          "percent": 88.76404494382022
+        }
+      }
+    }
+  ],
+  "totals": {
+    "lines": {
+      "count": 612,
+      "covered": 588,
+      "percent": 96.07843137254902
+    },
+    "functions": {
+      "count": 55,
+      "covered": 53,
+      "percent": 96.36363636363636
+    },
+    "regions": {
+      "count": 1104,
+      "covered": 976,
+      "notcovered": 128,
+      "percent": 88.40579710144928
+    }
+  }
+}

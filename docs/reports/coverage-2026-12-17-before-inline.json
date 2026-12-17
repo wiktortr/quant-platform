@@ -1,0 +1,608 @@
+{
+  "generated_at_utc": "2026-12-17T12:57:22.875324+00:00",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "tool": "cargo-llvm-cov 0.9.4",
+  "excluded_paths_regex": "/(tests|examples)(/|\\.rs$)",
+  "branch_coverage": "not measured (stable toolchain; LLVM regions are not branches)",
+  "unit_only": {
+    "workspace": {
+      "lines": {
+        "count": 945,
+        "covered": 648,
+        "percent": 68.57142857142857
+      },
+      "functions": {
+        "count": 96,
+        "covered": 69,
+        "percent": 71.875
+      },
+      "regions": {
+        "count": 1547,
+        "covered": 1006,
+        "percent": 65.02908855850032
+      }
+    },
+    "market-storage": {
+      "lines": {
+        "count": 612,
+        "covered": 545,
+        "percent": 89.05228758169935
+      },
+      "functions": {
+        "count": 55,
+        "covered": 53,
+        "percent": 96.36363636363636
+      },
+      "regions": {
+        "count": 1104,
+        "covered": 905,
+        "percent": 81.97463768115942
+      }
+    },
+    "files": [
+      {
+        "file": "crates/market-client/src/lib.rs",
+        "summary": {
+          "lines": {
+            "count": 13,
+            "covered": 13,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 1,
+            "covered": 1,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 11,
+            "covered": 11,
+            "notcovered": 0,
+            "percent": 100.0
+          }
+        }
+      },
+      {
+        "file": "crates/market-protocol/src/lib.rs",
+        "summary": {
+          "lines": {
+            "count": 12,
+            "covered": 12,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 2,
+            "covered": 2,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 17,
+            "covered": 16,
+            "notcovered": 1,
+            "percent": 94.11764705882352
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/buffer.rs",
+        "summary": {
+          "lines": {
+            "count": 121,
+            "covered": 116,
+            "percent": 95.86776859504133
+          },
+          "functions": {
+            "count": 11,
+            "covered": 11,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 221,
+            "covered": 199,
+            "notcovered": 22,
+            "percent": 90.04524886877829
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/column/reader.rs",
+        "summary": {
+          "lines": {
+            "count": 124,
+            "covered": 118,
+            "percent": 95.16129032258065
+          },
+          "functions": {
+            "count": 8,
+            "covered": 8,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 247,
+            "covered": 217,
+            "notcovered": 30,
+            "percent": 87.85425101214574
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/column/writer.rs",
+        "summary": {
+          "lines": {
+            "count": 18,
+            "covered": 18,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 1,
+            "covered": 1,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 49,
+            "covered": 45,
+            "notcovered": 4,
+            "percent": 91.83673469387756
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/config.rs",
+        "summary": {
+          "lines": {
+            "count": 35,
+            "covered": 35,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 7,
+            "covered": 7,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 58,
+            "covered": 58,
+            "notcovered": 0,
+            "percent": 100.0
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/filesystem.rs",
+        "summary": {
+          "lines": {
+            "count": 55,
+            "covered": 53,
+            "percent": 96.36363636363636
+          },
+          "functions": {
+            "count": 6,
+            "covered": 6,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 103,
+            "covered": 93,
+            "notcovered": 10,
+            "percent": 90.29126213592234
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/metadata/registry.rs",
+        "summary": {
+          "lines": {
+            "count": 143,
+            "covered": 90,
+            "percent": 62.93706293706294
+          },
+          "functions": {
+            "count": 9,
+            "covered": 7,
+            "percent": 77.77777777777779
+          },
+          "regions": {
+            "count": 262,
+            "covered": 137,
+            "notcovered": 125,
+            "percent": 52.29007633587786
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/partition.rs",
+        "summary": {
+          "lines": {
+            "count": 55,
+            "covered": 55,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 7,
+            "covered": 7,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 75,
+            "covered": 73,
+            "notcovered": 2,
+            "percent": 97.33333333333334
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/segment.rs",
+        "summary": {
+          "lines": {
+            "count": 61,
+            "covered": 60,
+            "percent": 98.36065573770492
+          },
+          "functions": {
+            "count": 6,
+            "covered": 6,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 89,
+            "covered": 83,
+            "notcovered": 6,
+            "percent": 93.25842696629213
+          }
+        }
+      },
+      {
+        "file": "crates/market-types/src/lib.rs",
+        "summary": {
+          "lines": {
+            "count": 78,
+            "covered": 78,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 13,
+            "covered": 13,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 74,
+            "covered": 74,
+            "notcovered": 0,
+            "percent": 100.0
+          }
+        }
+      },
+      {
+        "file": "services/market-data-server/src/lib.rs",
+        "summary": {
+          "lines": {
+            "count": 230,
+            "covered": 0,
+            "percent": 0.0
+          },
+          "functions": {
+            "count": 25,
+            "covered": 0,
+            "percent": 0.0
+          },
+          "regions": {
+            "count": 341,
+            "covered": 0,
+            "notcovered": 341,
+            "percent": 0.0
+          }
+        }
+      }
+    ]
+  },
+  "complete_suite": {
+    "workspace": {
+      "lines": {
+        "count": 968,
+        "covered": 945,
+        "percent": 97.62396694214875
+      },
+      "functions": {
+        "count": 98,
+        "covered": 95,
+        "percent": 96.93877551020408
+      },
+      "regions": {
+        "count": 1585,
+        "covered": 1457,
+        "percent": 91.92429022082018
+      }
+    },
+    "market-storage": {
+      "lines": {
+        "count": 612,
+        "covered": 597,
+        "percent": 97.54901960784314
+      },
+      "functions": {
+        "count": 55,
+        "covered": 55,
+        "percent": 100.0
+      },
+      "regions": {
+        "count": 1104,
+        "covered": 1002,
+        "percent": 90.76086956521739
+      }
+    },
+    "files": [
+      {
+        "file": "crates/market-client/src/lib.rs",
+        "summary": {
+          "lines": {
+            "count": 13,
+            "covered": 13,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 1,
+            "covered": 1,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 11,
+            "covered": 11,
+            "notcovered": 0,
+            "percent": 100.0
+          }
+        }
+      },
+      {
+        "file": "crates/market-protocol/src/lib.rs",
+        "summary": {
+          "lines": {
+            "count": 12,
+            "covered": 12,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 2,
+            "covered": 2,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 17,
+            "covered": 16,
+            "notcovered": 1,
+            "percent": 94.11764705882352
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/buffer.rs",
+        "summary": {
+          "lines": {
+            "count": 121,
+            "covered": 116,
+            "percent": 95.86776859504133
+          },
+          "functions": {
+            "count": 11,
+            "covered": 11,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 221,
+            "covered": 199,
+            "notcovered": 22,
+            "percent": 90.04524886877829
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/column/reader.rs",
+        "summary": {
+          "lines": {
+            "count": 124,
+            "covered": 124,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 8,
+            "covered": 8,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 247,
+            "covered": 226,
+            "notcovered": 21,
+            "percent": 91.49797570850203
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/column/writer.rs",
+        "summary": {
+          "lines": {
+            "count": 18,
+            "covered": 18,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 1,
+            "covered": 1,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 49,
+            "covered": 45,
+            "notcovered": 4,
+            "percent": 91.83673469387756
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/config.rs",
+        "summary": {
+          "lines": {
+            "count": 35,
+            "covered": 35,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 7,
+            "covered": 7,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 58,
+            "covered": 58,
+            "notcovered": 0,
+            "percent": 100.0
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/filesystem.rs",
+        "summary": {
+          "lines": {
+            "count": 55,
+            "covered": 53,
+            "percent": 96.36363636363636
+          },
+          "functions": {
+            "count": 6,
+            "covered": 6,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 103,
+            "covered": 93,
+            "notcovered": 10,
+            "percent": 90.29126213592234
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/metadata/registry.rs",
+        "summary": {
+          "lines": {
+            "count": 143,
+            "covered": 136,
+            "percent": 95.1048951048951
+          },
+          "functions": {
+            "count": 9,
+            "covered": 9,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 262,
+            "covered": 225,
+            "notcovered": 37,
+            "percent": 85.87786259541986
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/partition.rs",
+        "summary": {
+          "lines": {
+            "count": 55,
+            "covered": 55,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 7,
+            "covered": 7,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 75,
+            "covered": 73,
+            "notcovered": 2,
+            "percent": 97.33333333333334
+          }
+        }
+      },
+      {
+        "file": "crates/market-storage/src/segment.rs",
+        "summary": {
+          "lines": {
+            "count": 61,
+            "covered": 60,
+            "percent": 98.36065573770492
+          },
+          "functions": {
+            "count": 6,
+            "covered": 6,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 89,
+            "covered": 83,
+            "notcovered": 6,
+            "percent": 93.25842696629213
+          }
+        }
+      },
+      {
+        "file": "crates/market-types/src/lib.rs",
+        "summary": {
+          "lines": {
+            "count": 78,
+            "covered": 78,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 13,
+            "covered": 13,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 74,
+            "covered": 74,
+            "notcovered": 0,
+            "percent": 100.0
+          }
+        }
+      },
+      {
+        "file": "services/market-data-server/src/lib.rs",
+        "summary": {
+          "lines": {
+            "count": 230,
+            "covered": 222,
+            "percent": 96.52173913043478
+          },
+          "functions": {
+            "count": 25,
+            "covered": 22,
+            "percent": 88.0
+          },
+          "regions": {
+            "count": 341,
+            "covered": 316,
+            "notcovered": 25,
+            "percent": 92.66862170087975
+          }
+        }
+      },
+      {
+        "file": "services/market-data-server/src/main.rs",
+        "summary": {
+          "lines": {
+            "count": 23,
+            "covered": 23,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 2,
+            "covered": 2,
+            "percent": 100.0
+          },
+          "regions": {
+            "count": 38,
+            "covered": 38,
+            "notcovered": 0,
+            "percent": 100.0
+          }
+        }
+      }
+    ]
+  }
+}

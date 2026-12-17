@@ -169,3 +169,47 @@ Do not rely on fixed historical timestamps remaining in retention.
 Tests must not require external exchanges or network account access.
 
 Record which tests passed, failed or could not be executed.
+
+## 10. Implemented M2 verification
+
+Run `cargo test -p market-storage --all-features` for the registry, partition,
+buffer and raw-column tests. Run `cargo run -p market-storage --example
+m2_roundtrip --locked` for a disposable filesystem example.
+
+`crates/market-storage/tests/m2.rs` covers metadata restoration, idempotency,
+scale conflicts, layout compatibility, canonical paths, bounded buffers,
+exact little-endian payloads, malformed columns/offsets/UTF-8, symlinks,
+metadata limits and file-lock exclusion (including a separate child process).
+
+`crates/market-storage/tests/properties.rs` runs 96 cases per property for
+arbitrary trade round-trips, partition math against an i128 reference,
+malformed offsets and malformed segment metadata. These tests use temporary
+roots and need no exchange or account access. They do not simulate power loss
+or test a committed write protocol; those checks belong to later milestones.
+
+## 11. Unit tests and coverage
+
+M2 component unit tests live at the end of the source file in a
+`#[cfg(test)] mod tests { ... }` block (for example src/buffer.rs). Run them independently:
+
+```sh
+cargo test -p market-storage --lib --all-features
+```
+
+Coverage is measured separately for library unit tests and the complete suite,
+using unique LCOV source-line counters and excluding test files, inline unit
+modules and examples from the reported production-code totals:
+
+```sh
+rustup component add llvm-tools-preview
+cargo install cargo-llvm-cov --version 0.9.4 --locked
+python3 scripts/coverage.py
+```
+
+Open `target/coverage/unit/html/index.html` or `target/coverage/full/html/index.html`.
+JSON, raw/filtered LCOV and missing-line reports are saved alongside the HTML
+directories. Test modules must remain the final item in the source file; the
+runner rejects code following a test module to avoid excluding production code.
+The [measured M2 coverage report](reports/coverage-2026-12-17.md) contains the
+actual results, scope, platform differences and remaining gaps. The current
+report measures unique production lines, without function/region/branch totals.

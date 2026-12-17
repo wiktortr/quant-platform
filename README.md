@@ -1,8 +1,8 @@
 # Market Data Storage Engine
 
 Technical specification v2.0.
-Status: M1 — workspace and domain foundation implemented.
-See [M1 implementation report](docs/milestones/m1.md).
+Status: M2 — instrument registry and physical column primitives implemented.
+See [M2 implementation report](docs/milestones/m2.md) and [M1 report](docs/milestones/m1.md).
 
 ## Purpose
 
@@ -51,7 +51,7 @@ cargo build --workspace --release --locked
 cargo run -p market-data-server -- --config configs/default.toml
 ```
 
-The M1 binary validates configuration and exits successfully. It does
+The current server binary validates configuration and exits successfully. It does
 not open a listener, create a data directory or accept trades.
 Invalid configuration exits with a nonzero status and a generic message
 to avoid exposing configuration values or credentials.
@@ -72,7 +72,9 @@ The binary does not load .env files automatically.
 
 - `market-types`: validated UUID v7, scales, timestamps, fixed-point values,
   trade sides and trades, with typed domain errors.
-- `market-storage`: typed storage settings, checked durations and size conversion.
+- `market-storage`: typed configuration, local instrument registry and directory lock,
+  layout validation, UTC partitions, bounded column buffers, raw readers/writers
+  and basic segment metadata.
 - `market-protocol`: v1 registration contract and domain conversion.
 - `market-client`: client-side registration validation and request preparation.
 - `market-data-server`: configuration loading, validation and bootstrap CLI.
@@ -89,10 +91,33 @@ cargo build --workspace --release
 The initial GitHub Actions workflow runs these checks on Linux.
 M1 was checked locally on macOS arm64; see the report for actual results.
 
+## Test coverage
+
+[Measured coverage report](docs/reports/coverage-2026-12-17.md): component unit
+results, complete-suite results, per-file coverage and remaining gaps.
+See [reproduction instructions](docs/testing.md#11-unit-tests-and-coverage).
+
+## M2 library example
+
+```sh
+cargo run -p market-storage --example m2_roundtrip --locked
+```
+
+This creates a temporary data root, registers an instrument, reopens its
+metadata and round-trips one trade through separate raw column files.
+The generation remains unpublished in `.tmp`; the example removes its
+temporary directory on exit. It provides no trade durability guarantee.
+
+See [M2 storage primitives](docs/m2-storage-primitives.md) for ownership,
+file validation, buffer limits and staging behavior.
+
 ## Remaining milestones
 
-M2 adds the instrument registry, partition resolver and physical column
-round-trips. Persistence, queries, compression, retention, REST endpoints,
-a network client and OpenAPI are not implemented yet. Docker deployment
-artifacts are scheduled for M8. Write/read/compression benchmarks and their
-measured results are scheduled for M7; no performance results are claimed.
+M3 adds managed memory accounting, committed writes, flush scheduling,
+rotation and active-prefix recovery. M2 implements instrument persistence
+and raw column primitives; end-to-end trade ingestion, committed visibility,
+queries, compression, retention, REST, a network client and OpenAPI remain
+unimplemented. Basic segment metadata currently represents an empty active
+committed prefix. Docker deployment artifacts are scheduled for M8.
+Write/read/compression benchmarks and their measured results are scheduled
+for M7; no performance results are claimed.

@@ -15,6 +15,9 @@ serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 toml = "0.8"
 uuid = "1"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+tempfile = "3"
+proptest = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

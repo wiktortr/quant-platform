@@ -8,6 +8,17 @@ fn env(values: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
         .collect()
 }
 
+// Keep the isolated application environment while letting instrumented subprocesses
+// write their profiles into the coverage run's directory rather than the repository.
+fn isolated_command(binary: &str) -> Command {
+    let mut command = Command::new(binary);
+    command.env_clear();
+    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
+        command.env("LLVM_PROFILE_FILE", profile);
+    }
+    command
+}
+
 #[test]
 fn defaults_and_partial_file_are_usable() {
     let config = Config::from_toml("", []).unwrap();
@@ -134,15 +145,30 @@ fn cli_path_beats_environment_and_missing_files_fail() {
 fn bootstrap_binary_reports_validation_only() {
     let binary = env!("CARGO_BIN_EXE_market-data-server");
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let output = Command::new(binary)
-        .env_clear()
+    let output = isolated_command(binary)
         .current_dir(&root)
         .output()
         .unwrap();
     assert!(output.status.success());
     assert!(String::from_utf8_lossy(&output.stdout).contains("no listener"));
-    let output = Command::new(binary)
-        .env_clear()
+    assert!(
+        isolated_command(binary)
+            .arg("--help")
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert!(
+        isolated_command(binary)
+            .current_dir(&root)
+            .args(["--config", "configs/default.toml"])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    let output = isolated_command(binary)
         .current_dir(&root)
         .env("MARKET__SERVER__PORT", "bad-test-secret")
         .output()
@@ -155,8 +181,7 @@ fn bootstrap_binary_reports_validation_only() {
         vec!["--config", "x", "--config", "y"],
     ] {
         assert!(
-            !Command::new(binary)
-                .env_clear()
+            !isolated_command(binary)
                 .args(args)
                 .output()
                 .unwrap()
