@@ -29,6 +29,17 @@ pub enum StorageError {
     Limit(&'static str),
     #[error("storage arithmetic overflow")]
     Overflow,
+    #[error("engine unavailable; inspect failure or reopen for recovery")]
+    Unavailable,
+    #[error("engine is shutting down")]
+    ShuttingDown,
+    #[error("batch partially accepted: input prefix [0, {accepted}); {source}")]
+    PartialWrite {
+        accepted: usize,
+        source: Box<StorageError>,
+    },
+    #[error("storage configuration: {0}")]
+    Config(#[from] crate::ConfigError),
     #[error("bounded allocation failed")]
     Allocation,
 }

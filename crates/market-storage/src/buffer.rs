@@ -66,6 +66,34 @@ impl ColumnBuffer {
         }
         Ok(value)
     }
+    pub(crate) fn can_accept(&self, trade: &Trade) -> bool {
+        trade.trade_id().len() <= self.max_id_bytes
+            && self.len() < self.row_capacity
+            && self
+                .trade_ids
+                .len()
+                .checked_add(trade.trade_id().len())
+                .is_some_and(|n| n <= self.payload_capacity)
+    }
+    pub(crate) fn full(&self) -> bool {
+        self.len() == self.row_capacity || self.trade_ids.len() == self.payload_capacity
+    }
+    pub(crate) fn logical_bytes(&self) -> Result<u64> {
+        (self.len() as u64)
+            .checked_mul(41)
+            .and_then(|n| n.checked_add(self.trade_ids.len() as u64))
+            .ok_or(StorageError::Overflow)
+    }
+    pub(crate) fn clear(&mut self) {
+        self.exchange_ts.clear();
+        self.receive_ts.clear();
+        self.price.clear();
+        self.quantity.clear();
+        self.side.clear();
+        self.trade_ids.clear();
+        self.offsets.clear();
+        self.offsets.push(0);
+    }
     pub fn len(&self) -> usize {
         self.side.len()
     }

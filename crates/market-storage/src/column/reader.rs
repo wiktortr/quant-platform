@@ -35,6 +35,29 @@ fn expected_file(path: &Path, expected: u64) -> Result<File> {
 }
 impl RawColumnReader {
     pub fn open(directory: &Path, rows: u64, max_id_bytes: usize) -> Result<Self> {
+        Self::open_inner(directory, rows, max_id_bytes, None)
+    }
+    /// Decode only the pinned metadata prefix, ignoring uncommitted physical tails.
+    /// The caller must validate integrity indexes before trusting this snapshot.
+    pub fn open_committed(
+        directory: &Path,
+        metadata: &crate::segment::SegmentMetadata,
+        max_id_bytes: usize,
+    ) -> Result<Self> {
+        metadata.validate()?;
+        Self::open_inner(
+            directory,
+            metadata.committed_rows,
+            max_id_bytes,
+            Some(metadata.columns["trade_id"].data_bytes),
+        )
+    }
+    fn open_inner(
+        directory: &Path,
+        rows: u64,
+        max_id_bytes: usize,
+        prefix: Option<u64>,
+    ) -> Result<Self> {
         if max_id_bytes == 0 {
             return Err(StorageError::Invalid("trade ID limit must be positive"));
         }
@@ -44,15 +67,29 @@ impl RawColumnReader {
             .checked_add(1)
             .and_then(|n| n.checked_mul(8))
             .ok_or(StorageError::Overflow)?;
+        let open = |name: &str, bytes: u64| -> Result<File> {
+            if prefix.is_none() {
+                return expected_file(&directory.join(name), bytes);
+            }
+            let file = filesystem::open_regular(&directory.join(name))?;
+            if file.metadata()?.len() < bytes {
+                return Err(StorageError::Corrupt("committed column is truncated"));
+            }
+            Ok(file)
+        };
         let fixed = [
-            expected_file(&directory.join("exchange_ts.col"), fixed_bytes)?,
-            expected_file(&directory.join("receive_ts.col"), fixed_bytes)?,
-            expected_file(&directory.join("price.col"), fixed_bytes)?,
-            expected_file(&directory.join("quantity.col"), fixed_bytes)?,
+            open("exchange_ts.col", fixed_bytes)?,
+            open("receive_ts.col", fixed_bytes)?,
+            open("price.col", fixed_bytes)?,
+            open("quantity.col", fixed_bytes)?,
         ];
-        let side = expected_file(&directory.join("side.col"), rows)?;
+        let side = open("side.col", rows)?;
         let payload = filesystem::open_regular(&directory.join("trade_id.col"))?;
-        let payload_bytes = payload.metadata()?.len();
+        let physical_payload = payload.metadata()?.len();
+        let payload_bytes = prefix.unwrap_or(physical_payload);
+        if payload_bytes > physical_payload {
+            return Err(StorageError::Corrupt("committed ID payload is truncated"));
+        }
         let max_payload = rows
             .checked_mul(u64::try_from(max_id_bytes).map_err(|_| StorageError::Overflow)?)
             .ok_or(StorageError::Overflow)?;
@@ -61,7 +98,7 @@ impl RawColumnReader {
                 "trade ID payload outside record limits",
             ));
         }
-        let mut offsets = expected_file(&directory.join("trade_id.offsets"), offset_bytes)?;
+        let mut offsets = open("trade_id.offsets", offset_bytes)?;
         if read_u64(&mut offsets)? != 0 {
             return Err(StorageError::Corrupt("first trade ID offset is not zero"));
         }

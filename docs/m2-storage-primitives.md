@@ -1,5 +1,8 @@
 # M2 storage primitives
 
+Historical M2 scope. See [M3 write engine](m3-write-engine.md) for committed
+writing, extended active metadata, initial CURRENT publication and recovery.
+
 M2 is a library foundation. The server remains configuration-only. The
 published layout v1 column encodings, UUID identity, scales and visibility
 semantics are unchanged.

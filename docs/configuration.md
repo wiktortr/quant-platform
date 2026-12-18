@@ -185,3 +185,20 @@ M1 does not claim that these checks alone enforce process memory usage.
 The optional bearer token is consulted only to validate listener policy.
 It is not retained in the configuration or included in Debug output. Actual
 HTTP authentication and listener startup are implemented in M6.
+
+## 11. M3 embedded engine
+
+EngineConfig composes storage/trades settings with a transport-independent
+max_batch_rows and queue_capacity. The server will compose these from its
+request/maintenance settings in M6; it currently only validates configuration.
+
+M3 applies actual bounded buffer/request reservations and a separate ingress
+sublimit preserving writer progress. It additionally requires at least 16 file
+handles and maintenance scratch of 2 MiB + 2 * max_trade_id_bytes. Invalid
+combinations fail before opening the data root. See
+[M3 memory, scheduling and failure behavior](m3-write-engine.md).
+
+Flush/rotation/shutdown settings execute in M3. Compression, retention and
+sync_on_seal execution remain M4/M5 work; parsing those settings does not imply
+that their workers exist. A changed block_rows applies to newly created
+segments; a recovered active generation retains its recorded block_rows.

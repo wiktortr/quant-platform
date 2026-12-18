@@ -210,6 +210,18 @@ Open `target/coverage/unit/html/index.html` or `target/coverage/full/html/index.
 JSON, raw/filtered LCOV and missing-line reports are saved alongside the HTML
 directories. Test modules must remain the final item in the source file; the
 runner rejects code following a test module to avoid excluding production code.
-The [measured M2 coverage report](reports/coverage-2026-12-17.md) contains the
+The [current M3 coverage report](reports/coverage-m3-2026-12-17.md) contains the
 actual results, scope, platform differences and remaining gaps. The current
 report measures unique production lines, without function/region/branch totals.
+
+## 12. M3 verification
+
+Inline unit tests in engine.rs, active.rs, index.rs, memory.rs and recovery.rs
+cover admission, reservations, scheduler/rotation and flush boundaries. tests/m3.rs
+covers restart, corruption, CURRENT selection, concurrent submitters, failed
+shutdown and process exit without destructors. Phase fault tests inject a
+StorageFull I/O error after each column/index/publication boundary. This does
+not simulate actual power loss. See the [M3 report](milestones/m3.md).
+
+Coverage explicitly calls cargo llvm-cov clean --workspace before each scope;
+unit-only profiles cannot inherit integration/CLI counters from earlier runs.

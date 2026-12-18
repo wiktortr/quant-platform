@@ -104,7 +104,9 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     scopes = {}
     for label, selection in [("unit", ["--lib"]), ("full", [])]:
-        # Clean profiles between scopes; all tests still compile and execute normally.
+        # --no-report retains prior artifacts. Explicitly clear workspace binaries
+        # and profiles so the unit-only run cannot inherit integration/CLI counters.
+        run(tool, "clean", "--workspace")
         run(tool, "--workspace", "--all-features", "--locked", *selection, "--no-report")
         raw = output / f"{label}-raw.lcov"
         run(tool, "report", "--ignore-filename-regex", IGNORE, "--lcov", "--output-path", raw)

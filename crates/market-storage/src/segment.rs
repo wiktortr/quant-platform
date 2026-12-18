@@ -1,4 +1,4 @@
-//! Basic metadata for an empty active raw generation. Commit/lifecycle logic is M3/M4.
+//! Version-one active and sealing raw metadata. Immutable sealing belongs to M4.
 use crate::{Result, StorageError, filesystem};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs::File, io::Write, num::NonZeroU64, path::Path};
@@ -20,6 +20,10 @@ pub struct SegmentMetadata {
     pub committed_rows: u64,
     pub committed_blocks: u64,
     pub created_at_ns: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_exchange_ts: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_exchange_ts: Option<i64>,
     pub sorted: bool,
     pub codec: String,
     pub block_rows: u32,
@@ -44,6 +48,8 @@ impl SegmentMetadata {
             committed_rows: 0,
             committed_blocks: 0,
             created_at_ns,
+            min_exchange_ts: None,
+            max_exchange_ts: None,
             sorted: false,
             codec: "none".into(),
             block_rows,
@@ -68,16 +74,112 @@ impl SegmentMetadata {
                 .collect(),
         })
     }
-    /// M2 handles only the empty committed prefix. Physical raw tails are not committed rows.
     pub fn validate(&self) -> Result<()> {
-        let generation =
-            NonZeroU64::new(self.generation).ok_or(StorageError::Corrupt("zero generation"))?;
-        if self != &Self::empty(generation, self.created_at_ns, self.block_rows)? {
+        if self.generation == 0
+            || self.format_version != 1
+            || self.schema_version != 1
+            || !matches!(self.state.as_str(), "active" | "sealing")
+            || self.codec != "none"
+            || self.sorted
+            || self.block_rows == 0
+        {
+            return Err(StorageError::Corrupt("unsupported raw segment descriptor"));
+        }
+        let rows = self.committed_rows;
+        let expected = Self::empty(
+            NonZeroU64::new(self.generation).ok_or(StorageError::Overflow)?,
+            self.created_at_ns,
+            self.block_rows,
+        )?;
+        if self.columns.len() != expected.columns.len() || self.indexes.len() != 2 {
+            return Err(StorageError::Corrupt("missing or unknown file descriptors"));
+        }
+        for name in expected.columns.keys() {
+            let descriptor = self
+                .columns
+                .get(name)
+                .ok_or(StorageError::Corrupt("missing column"))?;
+            let bytes = match name.as_str() {
+                "side" => rows,
+                "trade_id" => {
+                    if descriptor.data_bytes < rows || (rows == 0 && descriptor.data_bytes != 0) {
+                        return Err(StorageError::Corrupt("invalid ID payload size"));
+                    }
+                    descriptor.data_bytes
+                }
+                _ => rows.checked_mul(8).ok_or(StorageError::Overflow)?,
+            };
+            if descriptor.data_bytes != bytes || descriptor.original_bytes != bytes {
+                return Err(StorageError::Corrupt("raw column size mismatch"));
+            }
+        }
+        let offsets = rows
+            .checked_add(1)
+            .and_then(|n| n.checked_mul(8))
+            .ok_or(StorageError::Overflow)?;
+        if self.trade_id_offsets
+            != (FileDescriptor {
+                data_bytes: offsets,
+                original_bytes: offsets,
+            })
+        {
+            return Err(StorageError::Corrupt("offset descriptor mismatch"));
+        }
+        let index_bytes = self
+            .committed_blocks
+            .checked_mul(32)
+            .ok_or(StorageError::Overflow)?;
+        for name in ["time", "integrity"] {
+            if self.indexes.get(name)
+                != Some(&FileDescriptor {
+                    data_bytes: index_bytes,
+                    original_bytes: index_bytes,
+                })
+            {
+                return Err(StorageError::Corrupt("index descriptor mismatch"));
+            }
+        }
+        if rows == 0 {
+            if self.committed_blocks != 0
+                || self.min_exchange_ts.is_some()
+                || self.max_exchange_ts.is_some()
+            {
+                return Err(StorageError::Corrupt(
+                    "nonempty descriptor for empty segment",
+                ));
+            }
+        } else if self.committed_blocks == 0
+            || self.committed_blocks > rows
+            || self
+                .committed_blocks
+                .checked_mul(u64::from(self.block_rows))
+                .is_none_or(|n| n < rows)
+            || !matches!((self.min_exchange_ts, self.max_exchange_ts), (Some(min), Some(max)) if min <= max)
+        {
             return Err(StorageError::Corrupt(
-                "unsupported or malformed M2 active metadata",
+                "invalid block coverage or time extrema",
             ));
         }
         Ok(())
+    }
+    pub(crate) fn file_lengths(&self) -> impl Iterator<Item = (String, u64)> + '_ {
+        self.columns
+            .iter()
+            .map(|(name, d)| (format!("{name}.col"), d.data_bytes))
+            .chain(std::iter::once((
+                "trade_id.offsets".into(),
+                self.trade_id_offsets.data_bytes,
+            )))
+            .chain(
+                self.indexes
+                    .iter()
+                    .map(|(name, d)| (format!("{name}.idx"), d.data_bytes)),
+            )
+    }
+    pub(crate) fn physical_bytes(&self) -> Result<u64> {
+        self.file_lengths().try_fold(0u64, |sum, (_, n)| {
+            sum.checked_add(n).ok_or(StorageError::Overflow)
+        })
     }
     /// Write once in staging, without modifying an existing metadata file or publishing rows.
     pub fn write_new(&self, directory: &Path) -> Result<()> {

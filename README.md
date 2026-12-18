@@ -1,8 +1,9 @@
 # Market Data Storage Engine
 
 Technical specification v2.0.
-Status: M2 — instrument registry and physical column primitives implemented.
-See [M2 implementation report](docs/milestones/m2.md) and [M1 report](docs/milestones/m1.md).
+Status: M3 — bounded write engine, committed prefixes and active recovery implemented.
+See [M3 implementation report](docs/milestones/m3.md),
+[M3 engine behavior](docs/m3-write-engine.md) and [coverage](docs/reports/coverage-m3-2026-12-17.md).
 
 ## Purpose
 
@@ -75,6 +76,7 @@ The binary does not load .env files automatically.
 - `market-storage`: typed configuration, local instrument registry and directory lock,
   layout validation, UTC partitions, bounded column buffers, raw readers/writers
   and basic segment metadata.
+  M3 adds a bounded owner thread, batch admission, flush, rotation and restart recovery.
 - `market-protocol`: v1 registration contract and domain conversion.
 - `market-client`: client-side registration validation and request preparation.
 - `market-data-server`: configuration loading, validation and bootstrap CLI.
@@ -93,7 +95,7 @@ M1 was checked locally on macOS arm64; see the report for actual results.
 
 ## Test coverage
 
-[Measured coverage report](docs/reports/coverage-2026-12-17.md): component unit
+[Measured coverage report](docs/reports/coverage-m3-2026-12-17.md): component unit
 results, complete-suite results, per-file coverage and remaining gaps.
 See [reproduction instructions](docs/testing.md#11-unit-tests-and-coverage).
 
@@ -111,13 +113,21 @@ temporary directory on exit. It provides no trade durability guarantee.
 See [M2 storage primitives](docs/m2-storage-primitives.md) for ownership,
 file validation, buffer limits and staging behavior.
 
+## M3 library example
+
+```sh
+cargo run -p market-storage --example m3_ingest --locked
+```
+
+The example accepts five trades across three UTC partitions, flushes, shuts
+down and validates a restart using temporary files. Buffered acceptance is
+not a durability guarantee. See [M3 engine behavior](docs/m3-write-engine.md).
+
 ## Remaining milestones
 
-M3 adds managed memory accounting, committed writes, flush scheduling,
-rotation and active-prefix recovery. M2 implements instrument persistence
-and raw column primitives; end-to-end trade ingestion, committed visibility,
-queries, compression, retention, REST, a network client and OpenAPI remain
-unimplemented. Basic segment metadata currently represents an empty active
-committed prefix. Docker deployment artifacts are scheduled for M8.
-Write/read/compression benchmarks and their measured results are scheduled
-for M7; no performance results are claimed.
+M4 adds immutable sealing, stable sorting, the catalog, indexed queries,
+RAM/disk visibility snapshots and mmap. Rotated M3 segments stop accepting
+rows in state `sealing`; they are not yet immutable sealed generations.
+Compression and retention are M5; REST, the network client and OpenAPI are M6.
+The server binary remains configuration-only. Benchmarks and deployment are
+scheduled for M7/M8. No performance measurements are claimed.

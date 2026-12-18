@@ -19,7 +19,12 @@ pub(crate) fn directory(path: &Path) -> Result<()> {
 
 pub(crate) fn ensure_directory(path: &Path) -> Result<()> {
     match fs::create_dir(path) {
-        Ok(()) => Ok(()),
+        Ok(()) => {
+            if let Some(parent) = path.parent() {
+                sync_directory(parent)?;
+            }
+            Ok(())
+        }
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => directory(path),
         Err(e) => Err(e.into()),
     }
@@ -53,7 +58,9 @@ pub(crate) fn atomic_metadata<T: Serialize>(path: &Path, value: &T) -> Result<()
     if text.len() as u64 > MAX_METADATA_BYTES {
         return Err(StorageError::Limit("metadata exceeds 64 KiB"));
     }
-    let temporary = path.with_extension("toml.tmp");
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".tmp");
+    let temporary = std::path::PathBuf::from(name);
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -102,7 +109,9 @@ mod tests {
         let root = tempdir().unwrap();
         let path = root.path().join("metadata.toml");
         atomic_metadata(&path, &Metadata { revision: 1 }).unwrap();
-        let temporary = path.with_extension("toml.tmp");
+        let mut name = path.as_os_str().to_os_string();
+        name.push(".tmp");
+        let temporary = std::path::PathBuf::from(name);
         fs::write(&temporary, b"evidence").unwrap();
         assert!(matches!(
             atomic_metadata(&path, &Metadata { revision: 2 }),
