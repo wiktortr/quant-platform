@@ -29,6 +29,10 @@ pub enum StorageError {
     Limit(&'static str),
     #[error("storage arithmetic overflow")]
     Overflow,
+    #[error("invalid query cursor")]
+    InvalidCursor,
+    #[error("query visibility revision changed; restart pagination")]
+    CursorStale,
     #[error("engine unavailable; inspect failure or reopen for recovery")]
     Unavailable,
     #[error("engine is shutting down")]

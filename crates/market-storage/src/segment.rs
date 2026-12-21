@@ -1,4 +1,4 @@
-//! Version-one active and sealing raw metadata. Immutable sealing belongs to M4.
+//! Version-one active, sealing and immutable sealed raw metadata.
 use crate::{Result, StorageError, filesystem};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs::File, io::Write, num::NonZeroU64, path::Path};
@@ -8,6 +8,13 @@ use std::{collections::BTreeMap, fs::File, io::Write, num::NonZeroU64, path::Pat
 pub struct FileDescriptor {
     pub data_bytes: u64,
     pub original_bytes: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IndexChecksums {
+    pub time: u32,
+    pub integrity: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +31,10 @@ pub struct SegmentMetadata {
     pub min_exchange_ts: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_exchange_ts: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sealed_at_ns: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index_checksums: Option<IndexChecksums>,
     pub sorted: bool,
     pub codec: String,
     pub block_rows: u32,
@@ -50,6 +61,8 @@ impl SegmentMetadata {
             created_at_ns,
             min_exchange_ts: None,
             max_exchange_ts: None,
+            sealed_at_ns: None,
+            index_checksums: None,
             sorted: false,
             codec: "none".into(),
             block_rows,
@@ -78,12 +91,17 @@ impl SegmentMetadata {
         if self.generation == 0
             || self.format_version != 1
             || self.schema_version != 1
-            || !matches!(self.state.as_str(), "active" | "sealing")
+            || !matches!(self.state.as_str(), "active" | "sealing" | "sealed")
             || self.codec != "none"
-            || self.sorted
             || self.block_rows == 0
         {
             return Err(StorageError::Corrupt("unsupported raw segment descriptor"));
+        }
+        if (self.state == "sealed"
+            && (!self.sorted || self.sealed_at_ns.is_none() || self.index_checksums.is_none()))
+            || (self.state != "sealed" && (self.sorted || self.sealed_at_ns.is_some()))
+        {
+            return Err(StorageError::Corrupt("invalid sealed lifecycle descriptor"));
         }
         let rows = self.committed_rows;
         let expected = Self::empty(

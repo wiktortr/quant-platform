@@ -56,11 +56,25 @@ fn row(timestamp: i64) -> Trade {
     .unwrap()
 }
 fn generation(root: &Path) -> PathBuf {
-    root.join(format!(
-        "datasets/trades/layout_v1/{}/1970-01-01T00-00-00Z/000001/gen_000001",
+    let segment = root.join(format!(
+        "datasets/trades/layout_v1/{}/1970-01-01T00-00-00Z/000001",
         instrument().uuid
-    ))
+    ));
+    segment.join(fs::read_to_string(segment.join("CURRENT")).unwrap().trim())
 }
+fn crash(root: &Path) {
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "abrupt_process_exit_helper", "--nocapture"])
+        .env("MDSE_M3_CRASH_ROOT", root)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 fn create(root: &Path) {
     let engine = StorageEngine::open(config(root)).unwrap();
     engine.register_instrument(instrument()).unwrap();
@@ -73,7 +87,7 @@ fn create(root: &Path) {
 #[test]
 fn startup_truncates_only_uncommitted_tails_and_discards_stale_temporary_metadata() {
     let root = tempfile::tempdir().unwrap();
-    create(root.path());
+    crash(root.path());
     let directory = generation(root.path());
     let metadata = SegmentMetadata::read(&directory).unwrap();
     let mut original = Vec::new();
@@ -92,7 +106,7 @@ fn startup_truncates_only_uncommitted_tails_and_discards_stale_temporary_metadat
     }
     fs::write(directory.join("segment.meta.tmp"), "broken candidate").unwrap();
     let mut prefix = RawColumnReader::open_committed(&directory, &metadata, 256).unwrap();
-    for expected in [row(2), row(1), row(1)] {
+    for expected in [row(0), row(1), row(2)] {
         assert_eq!(prefix.next_trade().unwrap(), Some(expected));
     }
     assert!(prefix.next_trade().unwrap().is_none());
@@ -207,6 +221,7 @@ fn process_exit_loses_ram_tail_but_does_not_duplicate_the_committed_prefix() {
     assert_eq!(SegmentMetadata::read(&directory).unwrap().committed_rows, 3);
     engine.append_trades(instrument().uuid, &[row(3)]).unwrap();
     engine.shutdown().unwrap();
+    let directory = generation(root.path());
     let metadata = SegmentMetadata::read(&directory).unwrap();
     assert_eq!(metadata.committed_rows, 4);
     let mut reader = RawColumnReader::open_committed(&directory, &metadata, 256).unwrap();
@@ -219,7 +234,7 @@ fn process_exit_loses_ram_tail_but_does_not_duplicate_the_committed_prefix() {
 #[test]
 fn flush_failure_is_visible_and_failed_shutdown_releases_ownership_without_retry() {
     let root = tempfile::tempdir().unwrap();
-    create(root.path());
+    crash(root.path());
     let engine = StorageEngine::open(config(root.path())).unwrap();
     let directory = generation(root.path());
     fs::write(
@@ -268,6 +283,6 @@ fn m2_staging_data_is_preserved_and_never_promoted_by_recovery() {
         .unwrap()
         .parent()
         .unwrap()
-        .join("000002/gen_000001");
+        .join("000002/gen_000002");
     assert_eq!(SegmentMetadata::read(&path).unwrap().committed_rows, 1);
 }

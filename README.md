@@ -1,9 +1,9 @@
 # Market Data Storage Engine
 
 Technical specification v2.0.
-Status: M3 — bounded write engine, committed prefixes and active recovery implemented.
-See [M3 implementation report](docs/milestones/m3.md),
-[M3 engine behavior](docs/m3-write-engine.md) and [coverage](docs/reports/coverage-m3-2026-12-17.md).
+Status: M4 — immutable sealing, catalog, indexed projected queries and pinned snapshots implemented.
+See [M4 implementation report](docs/milestones/m4.md),
+[M4 engine behavior](docs/m4-query-engine.md) and [coverage](docs/reports/coverage-m4-2026-12-18.md).
 
 ## Purpose
 
@@ -76,7 +76,8 @@ The binary does not load .env files automatically.
 - `market-storage`: typed configuration, local instrument registry and directory lock,
   layout validation, UTC partitions, bounded column buffers, raw readers/writers
   and basic segment metadata.
-  M3 adds a bounded owner thread, batch admission, flush, rotation and restart recovery.
+  M3 adds a bounded writer; M4 adds stable sealing, a catalog, projected queries,
+  pinned RAM/disk snapshots and read-only mmap.
 - `market-protocol`: v1 registration contract and domain conversion.
 - `market-client`: client-side registration validation and request preparation.
 - `market-data-server`: configuration loading, validation and bootstrap CLI.
@@ -95,7 +96,7 @@ M1 was checked locally on macOS arm64; see the report for actual results.
 
 ## Test coverage
 
-[Measured coverage report](docs/reports/coverage-m3-2026-12-17.md): component unit
+[Measured coverage report](docs/reports/coverage-m4-2026-12-18.md): component unit
 results, complete-suite results, per-file coverage and remaining gaps.
 See [reproduction instructions](docs/testing.md#11-unit-tests-and-coverage).
 
@@ -123,11 +124,17 @@ The example accepts five trades across three UTC partitions, flushes, shuts
 down and validates a restart using temporary files. Buffered acceptance is
 not a durability guarantee. See [M3 engine behavior](docs/m3-write-engine.md).
 
+## M4 library example
+
+```sh
+cargo run -p market-storage --example m4_query --locked
+```
+
+The disposable example compares RAM and sealed snapshots, reads projected rows
+through mmap, and paginates after restart. See [query behavior](docs/m4-query-engine.md).
+
 ## Remaining milestones
 
-M4 adds immutable sealing, stable sorting, the catalog, indexed queries,
-RAM/disk visibility snapshots and mmap. Rotated M3 segments stop accepting
-rows in state `sealing`; they are not yet immutable sealed generations.
 Compression and retention are M5; REST, the network client and OpenAPI are M6.
 The server binary remains configuration-only. Benchmarks and deployment are
 scheduled for M7/M8. No performance measurements are claimed.

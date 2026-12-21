@@ -189,7 +189,7 @@ or test a committed write protocol; those checks belong to later milestones.
 
 ## 11. Unit tests and coverage
 
-M2 component unit tests live at the end of the source file in a
+Component unit tests live at the end of the source file in a
 `#[cfg(test)] mod tests { ... }` block (for example src/buffer.rs). Run them independently:
 
 ```sh
@@ -210,7 +210,7 @@ Open `target/coverage/unit/html/index.html` or `target/coverage/full/html/index.
 JSON, raw/filtered LCOV and missing-line reports are saved alongside the HTML
 directories. Test modules must remain the final item in the source file; the
 runner rejects code following a test module to avoid excluding production code.
-The [current M3 coverage report](reports/coverage-m3-2026-12-17.md) contains the
+The [current M4 coverage report](reports/coverage-m4-2026-12-18.md) contains the
 actual results, scope, platform differences and remaining gaps. The current
 report measures unique production lines, without function/region/branch totals.
 
@@ -225,3 +225,15 @@ not simulate actual power loss. See the [M3 report](milestones/m3.md).
 
 Coverage explicitly calls cargo llvm-cov clean --workspace before each scope;
 unit-only profiles cannot inherit integration/CLI counters from earlier runs.
+
+## 13. M4 verification
+
+Inline unit tests cover stable external merging, publication fault boundaries,
+disk planning, memory/FD/mmap admission, physical generation pinning, cursor and
+projection validation, and safe retired cleanup. Integration tests exercise
+RAM/disk prefix visibility, overlapping segments and timestamp ties, selected
+column corruption, index corruption, concurrent append/flush/seal readers,
+shutdown ownership, restart and bounded pagination. A 32-case property compares
+randomized out-of-order data against a naive stable reference across RAM, flush,
+seal and restart in addition to the earlier property suites. See the
+[M4 implementation report](milestones/m4.md) for measured results.

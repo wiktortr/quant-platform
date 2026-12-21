@@ -1,5 +1,8 @@
 # M3 write engine
 
+Historical M3 behavior: sealing and query extensions are now implemented in
+[M4](m4-query-engine.md).
+
 `StorageEngine::open(EngineConfig)` composes the existing StorageConfig and
 TradesConfig with a maximum batch size and bounded request-queue capacity.
 The library remains synchronous and independent of REST, Tokio and external

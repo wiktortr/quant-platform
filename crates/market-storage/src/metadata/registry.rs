@@ -62,7 +62,7 @@ pub enum Registration {
 /// One owning handle per data root. No unbounded in-memory registry cache.
 /// Mutations require &mut self; the OS lock remains held until this handle drops.
 pub struct Registry {
-    _lock: File,
+    _lock: std::sync::Arc<File>,
     layout: PathBuf,
     resolver: PartitionResolver,
 }
@@ -126,7 +126,7 @@ impl Registry {
             Err(e) => return Err(e.into()),
         }
         let registry = Self {
-            _lock: lock,
+            _lock: std::sync::Arc::new(lock),
             layout,
             resolver,
         };
@@ -147,6 +147,9 @@ impl Registry {
         Ok(registry)
     }
 
+    pub(crate) fn owner_guard(&self) -> std::sync::Arc<File> {
+        std::sync::Arc::clone(&self._lock)
+    }
     pub fn layout_path(&self) -> &Path {
         &self.layout
     }

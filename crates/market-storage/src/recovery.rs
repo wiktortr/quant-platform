@@ -66,7 +66,7 @@ pub(crate) fn selected(segment: &Path) -> Result<Option<(PathBuf, SegmentMetadat
     }
     Ok(Some((directory, metadata)))
 }
-fn crc_range(path: &Path, start: u64, length: u64, prefix: u64) -> Result<u32> {
+pub(crate) fn crc_range(path: &Path, start: u64, length: u64, prefix: u64) -> Result<u32> {
     if start.checked_add(length).is_none_or(|end| end > prefix) {
         return Err(StorageError::Corrupt(
             "checksum range exceeds committed file",
@@ -101,12 +101,14 @@ pub(crate) fn validate_prefix(
     max_id: usize,
 ) -> Result<()> {
     metadata.validate()?;
+    if metadata.index_checksums.is_some() {
+        verify_indexes(directory, metadata)?;
+    }
     for (name, bytes) in metadata.file_lengths() {
-        if filesystem::open_regular(&directory.join(name))?
+        let actual = filesystem::open_regular(&directory.join(name))?
             .metadata()?
-            .len()
-            < bytes
-        {
+            .len();
+        if actual < bytes || (metadata.state == "sealed" && actual != bytes) {
             return Err(StorageError::Corrupt("committed file truncated"));
         }
     }
@@ -114,6 +116,7 @@ pub(crate) fn validate_prefix(
     let mut time = filesystem::open_regular(&directory.join("time.idx"))?;
     let mut integrity = filesystem::open_regular(&directory.join("integrity.idx"))?;
     let mut row = 0u64;
+    let mut previous_ts = None;
     let mut extrema: Option<(i64, i64)> = None;
     for _ in 0..metadata.committed_blocks {
         let mut bytes = [0u8; 32];
@@ -134,6 +137,10 @@ pub(crate) fn validate_prefix(
             let trade = reader
                 .next_trade()?
                 .ok_or(StorageError::Corrupt("missing committed row"))?;
+            if metadata.sorted && previous_ts.is_some_and(|ts| ts > trade.exchange_ts().0) {
+                return Err(StorageError::Corrupt("sealed timestamp order is invalid"));
+            }
+            previous_ts = Some(trade.exchange_ts().0);
             min = min.min(trade.exchange_ts().0);
             max = max.max(trade.exchange_ts().0);
         }
@@ -222,8 +229,37 @@ pub(crate) fn validate_prefix(
     }
     Ok(())
 }
+pub(crate) fn index_checksums(
+    directory: &Path,
+    metadata: &SegmentMetadata,
+) -> Result<crate::segment::IndexChecksums> {
+    Ok(crate::segment::IndexChecksums {
+        time: crc_range(
+            &directory.join("time.idx"),
+            0,
+            metadata.indexes["time"].data_bytes,
+            metadata.indexes["time"].data_bytes,
+        )?,
+        integrity: crc_range(
+            &directory.join("integrity.idx"),
+            0,
+            metadata.indexes["integrity"].data_bytes,
+            metadata.indexes["integrity"].data_bytes,
+        )?,
+    })
+}
+pub(crate) fn verify_indexes(directory: &Path, metadata: &SegmentMetadata) -> Result<()> {
+    if metadata.index_checksums != Some(index_checksums(directory, metadata)?) {
+        return Err(StorageError::Corrupt("index metadata checksum mismatch"));
+    }
+    Ok(())
+}
 pub(crate) fn recover(directory: &Path, metadata: &SegmentMetadata, max_id: usize) -> Result<()> {
     validate_prefix(directory, metadata, max_id)?;
+    // Sealed generations are immutable: never open them for write or truncate.
+    if metadata.state == "sealed" {
+        return Ok(());
+    }
     // All checks precede the first mutation of this generation.
     for (name, size) in metadata.file_lengths() {
         let path = directory.join(name);
@@ -250,6 +286,63 @@ pub(crate) fn recover(directory: &Path, metadata: &SegmentMetadata, max_id: usiz
     Ok(())
 }
 pub(crate) fn startup(registry: &Registry, max_id: usize) -> Result<()> {
+    visit(registry, &mut |_, _, _, directory, metadata| {
+        recover(&directory, &metadata, max_id)?;
+        let current_tmp = directory
+            .parent()
+            .ok_or(StorageError::Corrupt("generation lacks segment"))?
+            .join("CURRENT.tmp");
+        match fs::symlink_metadata(&current_tmp) {
+            Ok(meta) if meta.file_type().is_file() => {
+                fs::remove_file(&current_tmp)?;
+                filesystem::sync_directory(current_tmp.parent().ok_or(StorageError::Overflow)?)?;
+            }
+            Ok(_) => {
+                return Err(StorageError::Corrupt(
+                    "CURRENT temporary is not a regular file",
+                ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            Err(error) => return Err(error.into()),
+        }
+        if metadata.state == "sealed" {
+            let segment = directory
+                .parent()
+                .ok_or(StorageError::Corrupt("generation lacks segment"))?;
+            for entry in fs::read_dir(segment)? {
+                let entry = entry?;
+                let name = entry.file_name();
+                let name = name
+                    .to_str()
+                    .ok_or(StorageError::Corrupt("invalid generation name"))?;
+                if name.ends_with(".tmp") || matches!(name, "CURRENT") {
+                    continue;
+                }
+                let number = sequence(
+                    name.strip_prefix("gen_")
+                        .ok_or(StorageError::Corrupt("unknown generation entry"))?,
+                )?;
+                if number < metadata.generation {
+                    filesystem::directory(&entry.path())?;
+                    filesystem::remove_generation(&entry.path())?;
+                }
+            }
+            filesystem::sync_directory(segment)?;
+        }
+        Ok(())
+    })
+}
+
+pub(crate) fn visit(
+    registry: &Registry,
+    visitor: &mut impl FnMut(
+        market_types::InstrumentId,
+        crate::partition::Partition,
+        u64,
+        PathBuf,
+        SegmentMetadata,
+    ) -> Result<()>,
+) -> Result<()> {
     for instrument in fs::read_dir(registry.layout_path())? {
         let instrument = instrument?;
         let name = instrument.file_name();
@@ -270,7 +363,7 @@ pub(crate) fn startup(registry: &Registry, max_id: usize) -> Result<()> {
             if name == "metadata.toml" || name.ends_with(".tmp") {
                 continue;
             }
-            registry.partition_resolver().parse(name)?;
+            let resolved = registry.partition_resolver().parse(name)?;
             filesystem::directory(&partition.path())?;
             let mut active = false;
             for segment in fs::read_dir(partition.path())? {
@@ -282,7 +375,7 @@ pub(crate) fn startup(registry: &Registry, max_id: usize) -> Result<()> {
                 if name.ends_with(".tmp") {
                     continue;
                 }
-                sequence(name)?;
+                let number = sequence(name)?;
                 if let Some((directory, metadata)) = selected(&segment.path())? {
                     if metadata.state == "active" {
                         if active {
@@ -292,7 +385,18 @@ pub(crate) fn startup(registry: &Registry, max_id: usize) -> Result<()> {
                         }
                         active = true;
                     }
-                    recover(&directory, &metadata, max_id)?;
+                    if metadata
+                        .min_exchange_ts
+                        .is_some_and(|min| min < resolved.start().0)
+                        || metadata
+                            .max_exchange_ts
+                            .is_some_and(|max| max >= resolved.end().0)
+                    {
+                        return Err(StorageError::Corrupt(
+                            "segment timestamps outside partition",
+                        ));
+                    }
+                    visitor(id, resolved.clone(), number, directory, metadata)?;
                 }
             }
         }

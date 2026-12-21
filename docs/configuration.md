@@ -198,7 +198,17 @@ handles and maintenance scratch of 2 MiB + 2 * max_trade_id_bytes. Invalid
 combinations fail before opening the data root. See
 [M3 memory, scheduling and failure behavior](m3-write-engine.md).
 
-Flush/rotation/shutdown settings execute in M3. Compression, retention and
-sync_on_seal execution remain M4/M5 work; parsing those settings does not imply
+Flush/rotation/shutdown settings execute in M3. Compression and retention
+execution remain M5 work; M4 synchronizes immutable generation publication; parsing those settings does not imply
 that their workers exist. A changed block_rows applies to newly created
 segments; a recovered active generation retains its recorded block_rows.
+
+## 12. M4 embedded queries and sealing
+
+Read mode, maximum open/mapped files and foreground/maintenance budgets now
+execute in the engine query and sealing paths. Only sealed immutable files use
+mmap. Query opens share `max_open_files - 16`; mappings also reserve virtual bytes.
+Sort workspace admission and disk preflight precede external sorting.
+`open_with_disk_headroom` accepts `maintenance.min_free_disk_mb`; plain `open`
+uses 128 MiB. The server will compose these settings in M6. See
+[M4 behavior and limitations](m4-query-engine.md).

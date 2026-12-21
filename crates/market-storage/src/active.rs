@@ -224,6 +224,7 @@ impl ActiveSegment {
         let (min, max) = index::extrema(&buffer.exchange_ts)?;
         next.min_exchange_ts = Some(next.min_exchange_ts.map_or(min, |v| v.min(min)));
         next.max_exchange_ts = Some(next.max_exchange_ts.map_or(max, |v| v.max(max)));
+        next.index_checksums = Some(crate::recovery::index_checksums(&self.directory, &next)?);
         next.validate()?;
         for (name, size) in next.file_lengths() {
             if filesystem::open_regular(&self.directory.join(name))?

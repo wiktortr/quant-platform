@@ -6,6 +6,7 @@ use std::sync::{
 
 pub(crate) struct MemoryBudget {
     limit: usize,
+    floor: usize,
     used: AtomicUsize,
 }
 pub(crate) struct Reservation {
@@ -16,19 +17,38 @@ impl MemoryBudget {
     pub(crate) fn new(limit: usize) -> Arc<Self> {
         Arc::new(Self {
             limit,
+            floor: 0,
             used: AtomicUsize::new(0),
         })
     }
+    pub(crate) fn with_floor(limit: usize, floor: usize) -> Arc<Self> {
+        Arc::new(Self {
+            limit,
+            floor,
+            used: AtomicUsize::new(0),
+        })
+    }
+    pub(crate) fn reserve_critical(self: &Arc<Self>, bytes: usize) -> Result<Reservation> {
+        self.reserve_to(bytes, self.limit)
+    }
     pub(crate) fn reserve(self: &Arc<Self>, bytes: usize) -> Result<Reservation> {
+        self.reserve_to(bytes, self.limit.saturating_sub(self.floor))
+    }
+    fn reserve_to(self: &Arc<Self>, bytes: usize, limit: usize) -> Result<Reservation> {
         self.used
             .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
-                used.checked_add(bytes).filter(|n| *n <= self.limit)
+                used.checked_add(bytes).filter(|n| *n <= limit)
             })
             .map_err(|_| StorageError::Limit("managed memory backpressure"))?;
         Ok(Reservation {
             budget: Arc::clone(self),
             bytes,
         })
+    }
+    pub(crate) fn available(&self) -> usize {
+        self.limit
+            .saturating_sub(self.floor)
+            .saturating_sub(self.used())
     }
     pub(crate) fn used(&self) -> usize {
         self.used.load(Ordering::Acquire)
@@ -69,6 +89,18 @@ mod tests {
                 });
             }
         });
+        assert_eq!(budget.used(), 0);
+    }
+    #[test]
+    fn query_allocations_leave_critical_publication_headroom() {
+        let budget = MemoryBudget::with_floor(100, 20);
+        let normal = budget.reserve(80).unwrap();
+        assert!(budget.reserve(1).is_err());
+        let critical = budget.reserve_critical(20).unwrap();
+        assert!(budget.reserve_critical(1).is_err());
+        drop(normal);
+        assert_eq!(budget.available(), 60);
+        drop(critical);
         assert_eq!(budget.used(), 0);
     }
 }

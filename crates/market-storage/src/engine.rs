@@ -3,13 +3,18 @@ use crate::{
     Registration, Registry, Result, StorageConfig, StorageError, TradesConfig,
     active::ActiveSegment,
     buffer::ColumnBuffer,
+    catalog::{Catalog, CatalogPage, Generation, SegmentInfo},
     filesystem,
     memory::{MemoryBudget, Reservation},
+    query::{Query, QueryPage, RamRow, RamSegment, TradeSnapshot},
     recovery,
+    resources::Resources,
+    sealing,
     segment::SegmentMetadata,
 };
 use market_types::{InstrumentId, InstrumentMetadata, Trade};
 use std::{
+    collections::hash_map::RandomState,
     fs,
     mem::size_of,
     num::NonZeroU64,
@@ -66,7 +71,15 @@ impl EngineConfig {
             || self.storage.max_open_files < 16
             || self.storage.max_mapped_files == 0
             || !matches!(self.storage.read_mode.as_str(), "mmap" | "buffered")
-            || maintenance < self.workspace_bytes()?
+            || maintenance
+                < self
+                    .workspace_bytes()?
+                    .checked_add(sealing::workspace_per_row(
+                        usize::try_from(trades.max_trade_id_bytes)
+                            .map_err(|_| StorageError::Overflow)?,
+                    )?)
+                    .and_then(|n| n.checked_add(65_536))
+                    .ok_or(StorageError::Overflow)?
             || slots == 0
             || self.queue_capacity == 0
             || self.max_batch_rows == 0
@@ -109,8 +122,10 @@ impl EngineConfig {
                     .and_then(|q| n.checked_add(q))
             })
             .ok_or(StorageError::Overflow)?;
+        let protected = slots.checked_mul(65_536).ok_or(StorageError::Overflow)?;
         let ingress = foreground
-            .checked_sub(fixed)
+            .checked_sub(protected)
+            .and_then(|n| n.checked_sub(fixed))
             .and_then(|n| n.checked_sub(self.buffer_bytes().ok()?))
             .and_then(|n| {
                 self.queue_capacity
@@ -132,6 +147,8 @@ pub struct EngineStats {
     pub foreground_limit_bytes: usize,
     pub maintenance_reserved_bytes: usize,
     pub failure: Option<String>,
+    pub catalog_segments: usize,
+    pub retired_generations: usize,
 }
 struct Payload {
     rows: Vec<Trade>,
@@ -145,6 +162,9 @@ enum Command {
     Flush(SyncSender<Result<()>>),
     Stats(SyncSender<Result<EngineStats>>),
     Shutdown(SyncSender<Result<()>>),
+    Seal(InstrumentId, SyncSender<Result<()>>),
+    Capture(InstrumentId, i64, i64, SyncSender<Result<TradeSnapshot>>),
+    Inspect(InstrumentId, usize, usize, SyncSender<Result<CatalogPage>>),
 }
 struct Envelope {
     command: Command,
@@ -160,8 +180,22 @@ pub struct StorageEngine {
 }
 impl StorageEngine {
     pub fn open(config: EngineConfig) -> Result<Self> {
+        Self::open_with_disk_headroom(config, 128)
+    }
+    /// Use the parsed maintenance.min_free_disk_mb value when composing the engine.
+    pub fn open_with_disk_headroom(config: EngineConfig, min_free_disk_mb: u64) -> Result<Self> {
+        if min_free_disk_mb == 0 {
+            return Err(StorageError::Invalid("disk headroom must be positive"));
+        }
+        let disk_headroom = crate::mib_bytes(min_free_disk_mb)?;
         let (limit, fixed, ingress_limit) = config.validate()?;
-        let budget = MemoryBudget::new(limit);
+        let budget = MemoryBudget::with_floor(
+            limit,
+            usize::try_from(config.storage.max_active_buffers)
+                .map_err(|_| StorageError::Overflow)?
+                .checked_mul(65_536)
+                .ok_or(StorageError::Overflow)?,
+        );
         let maintenance = MemoryBudget::new(
             usize::try_from(crate::mib_bytes(
                 config.storage.maintenance_memory_reserve_mb,
@@ -190,8 +224,20 @@ impl StorageEngine {
         if slots.capacity() > capacity {
             return Err(StorageError::Allocation);
         }
-        let writer = Writer {
+        let catalog = Catalog::load(&registry, Arc::clone(&budget))?;
+        let resources = Resources::new(
+            usize::try_from(config.storage.max_open_files).map_err(|_| StorageError::Overflow)?,
+            usize::try_from(config.storage.max_mapped_files).map_err(|_| StorageError::Overflow)?,
+            limit,
+            config.storage.read_mode == "mmap",
+        );
+        let mut writer = Writer {
             registry,
+            catalog,
+            resources,
+            authenticator: Arc::new(RandomState::new()),
+            maintenance: Arc::clone(&maintenance),
+            disk_headroom,
             slots,
             budget: Arc::clone(&budget),
             limit,
@@ -199,8 +245,8 @@ impl StorageEngine {
             failure: None,
             _fixed: fixed_permit,
             _workspace: workspace,
-            workspace_bytes,
         };
+        writer.resume_sealing(unix_now()?)?;
         let (sender, receiver) = mpsc::sync_channel(config.queue_capacity);
         let worker = thread::Builder::new()
             .name("mdse-writer".into())
@@ -305,6 +351,27 @@ impl StorageEngine {
     pub fn stats(&self) -> Result<EngineStats> {
         self.submit(Command::Stats)
     }
+    pub fn seal(&self, id: InstrumentId) -> Result<()> {
+        self.submit(|reply| Command::Seal(id, reply))
+    }
+    pub fn snapshot_trades(&self, id: InstrumentId, from: i64, to: i64) -> Result<TradeSnapshot> {
+        if from >= to {
+            return Err(StorageError::Invalid("invalid snapshot range"));
+        }
+        self.submit(|reply| Command::Capture(id, from, to, reply))
+    }
+    pub fn scan_trades(&self, id: InstrumentId, query: Query) -> Result<QueryPage> {
+        query.validate()?;
+        self.snapshot_trades(id, query.from, query.to)?.scan(query)
+    }
+    pub fn list_segments(
+        &self,
+        id: InstrumentId,
+        offset: usize,
+        limit: usize,
+    ) -> Result<CatalogPage> {
+        self.submit(|reply| Command::Inspect(id, offset, limit, reply))
+    }
     pub fn shutdown(mut self) -> Result<()> {
         let permit = self.budget.reserve(REQUEST_BYTES)?;
         let (reply, result) = mpsc::sync_channel(1);
@@ -356,6 +423,11 @@ struct Slot {
 }
 struct Writer {
     registry: Registry,
+    catalog: Catalog,
+    resources: Arc<Resources>,
+    authenticator: Arc<RandomState>,
+    maintenance: Arc<MemoryBudget>,
+    disk_headroom: u64,
     slots: Vec<Slot>,
     budget: Arc<MemoryBudget>,
     limit: usize,
@@ -363,7 +435,6 @@ struct Writer {
     failure: Option<String>,
     _fixed: Reservation,
     _workspace: Reservation,
-    workspace_bytes: usize,
 }
 impl Writer {
     fn ensure_available(&self) -> Result<()> {
@@ -378,18 +449,144 @@ impl Writer {
             self.failure = Some(error.to_string());
         }
     }
+    fn publish_slot(&mut self, index: usize) -> Result<()> {
+        let slot = &self.slots[index];
+        let partition = self.registry.partition_resolver().parse(&slot.partition)?;
+        let name = slot
+            .segment
+            .directory
+            .parent()
+            .and_then(|p| p.file_name())
+            .and_then(|s| s.to_str())
+            .ok_or(StorageError::Corrupt("active segment lacks sequence"))?;
+        let generation = Generation::new_reserved(
+            slot.instrument,
+            partition,
+            recovery::sequence(name)?,
+            slot.segment.directory.clone(),
+            slot.segment.metadata.clone(),
+            self.registry.owner_guard(),
+            self.budget.reserve_critical(16_384)?,
+        )?;
+        self.catalog.publish(generation)
+    }
     fn flush_slot(&mut self, index: usize, now: Duration) -> Result<()> {
+        let changed = !self.slots[index].buffer.is_empty();
         let slot = &mut self.slots[index];
         slot.segment
             .flush(&mut slot.buffer, self.config.storage.sync_on_flush)?;
         slot.flushed = now;
+        if changed
+            && let Err(error) = self
+                .publish_slot(index)
+                .and_then(|()| self.catalog.advance(self.slots[index].instrument))
+        {
+            self.fail(&error);
+            return Err(error);
+        }
         Ok(())
     }
     fn retire(&mut self, index: usize, now: Duration) -> Result<()> {
         self.flush_slot(index, now)?;
+        let memory = self.budget.reserve_critical(16_384)?;
         self.slots[index].segment.stop_assigning()?;
+        let slot = &self.slots[index];
+        let partition = self.registry.partition_resolver().parse(&slot.partition)?;
+        let sequence = recovery::sequence(
+            slot.segment
+                .directory
+                .parent()
+                .and_then(|p| p.file_name())
+                .and_then(|s| s.to_str())
+                .ok_or(StorageError::Corrupt("missing segment identity"))?,
+        )?;
+        let rows = sealing::run_capacity(
+            &self.maintenance,
+            self.config.trades.max_trade_id_bytes as usize,
+            self.config.trades.buffer.max_rows as usize,
+        )?;
+        let (directory, metadata) = match sealing::seal(
+            &slot.segment.directory,
+            &slot.segment.metadata,
+            self.config.trades.max_trade_id_bytes as usize,
+            rows,
+            (&self.maintenance, self.disk_headroom),
+            unix_now()?,
+        ) {
+            Ok(value) => value,
+            Err(error) => {
+                self.fail(&error);
+                return Err(error);
+            }
+        };
+        let id = self.slots[index].instrument;
+        let generation = Generation::new_reserved(
+            id,
+            partition,
+            sequence,
+            directory,
+            metadata,
+            self.registry.owner_guard(),
+            memory,
+        )?;
+        self.catalog.publish(generation)?;
+        self.catalog.advance(id)?;
         self.slots.swap_remove(index);
+        self.catalog.cleanup()?;
         Ok(())
+    }
+    fn resume_sealing(&mut self, unix: i64) -> Result<()> {
+        while let Some(index) = self
+            .catalog
+            .entries
+            .iter()
+            .position(|g| g.metadata.state == "sealing")
+        {
+            let old = Arc::clone(&self.catalog.entries[index]);
+            let memory = self.budget.reserve_critical(16_384)?;
+            let rows = sealing::run_capacity(
+                &self.maintenance,
+                self.config.trades.max_trade_id_bytes as usize,
+                self.config.trades.buffer.max_rows as usize,
+            )?;
+            let (directory, metadata) = sealing::seal(
+                &old.directory,
+                &old.metadata,
+                self.config.trades.max_trade_id_bytes as usize,
+                rows,
+                (&self.maintenance, self.disk_headroom),
+                unix,
+            )?;
+            let generation = Generation::new_reserved(
+                old.instrument,
+                old.partition.clone(),
+                old.key.sequence,
+                directory,
+                metadata,
+                self.registry.owner_guard(),
+                memory,
+            )?;
+            self.catalog.publish(generation)?;
+            self.catalog.advance(old.instrument)?;
+            drop(old);
+            self.catalog.cleanup()?;
+        }
+        Ok(())
+    }
+    fn seal_instrument(&mut self, id: InstrumentId, now: Duration) -> Result<()> {
+        self.ensure_available()?;
+        self.catalog.metadata(id)?;
+        while let Some(index) = self.slots.iter().position(|slot| slot.instrument == id) {
+            self.retire(index, now)?;
+        }
+        self.resume_sealing(unix_now()?)
+    }
+    fn seal_all(&mut self, now: Duration) -> Result<()> {
+        self.ensure_available()?;
+        while !self.slots.is_empty() {
+            self.retire(0, now)?;
+        }
+        self.resume_sealing(unix_now()?)
     }
     fn slot(
         &mut self,
@@ -495,7 +692,9 @@ impl Writer {
             flushed: now,
             _memory: memory,
         });
-        Ok(self.slots.len() - 1)
+        let index = self.slots.len() - 1;
+        self.publish_slot(index)?;
+        Ok(index)
     }
     fn append(
         &mut self,
@@ -509,6 +708,16 @@ impl Writer {
         for (accepted, trade) in rows.iter().enumerate() {
             let result = self.append_one(id, trade, now, unix);
             if let Err(error) = result {
+                if accepted > 0 {
+                    self.catalog.advance(id)?;
+                }
+                if self
+                    .slots
+                    .iter()
+                    .any(|slot| slot.segment.failed || slot.segment.metadata.state != "active")
+                {
+                    self.fail(&error);
+                }
                 if !matches!(error, StorageError::Limit(_) | StorageError::Invalid(_)) {
                     self.fail(&error);
                 }
@@ -517,6 +726,9 @@ impl Writer {
                     source: Box::new(error),
                 });
             }
+        }
+        if !rows.is_empty() {
+            self.catalog.advance(id)?;
         }
         Ok(rows.len())
     }
@@ -575,6 +787,7 @@ impl Writer {
     }
     fn tick(&mut self, now: Duration) -> Result<()> {
         self.ensure_available()?;
+        self.catalog.cleanup()?;
         let mut index = 0;
         while index < self.slots.len() {
             let slot = &self.slots[index];
@@ -595,14 +808,170 @@ impl Writer {
         }
         Ok(())
     }
+    fn capture(&self, id: InstrumentId, from: i64, to: i64) -> Result<TradeSnapshot> {
+        self.ensure_available()?;
+        let revision = self.catalog.revision(id)?;
+        let count = self
+            .catalog
+            .entries
+            .iter()
+            .filter(|g| {
+                g.instrument == id && g.partition.start().0 < to && g.partition.end().0 > from
+            })
+            .count();
+        let slots = self.slots.iter().filter(|s| s.instrument == id).count();
+        let mut bytes = count
+            .checked_mul(size_of::<Arc<Generation>>())
+            .and_then(|n| {
+                slots
+                    .checked_mul(size_of::<RamSegment>())
+                    .and_then(|b| n.checked_add(b))
+            })
+            .ok_or(StorageError::Overflow)?;
+        for slot in self.slots.iter().filter(|s| s.instrument == id) {
+            bytes = bytes
+                .checked_add(
+                    slot.buffer
+                        .len()
+                        .checked_mul(
+                            size_of::<RamRow>()
+                                .checked_add(self.config.trades.max_trade_id_bytes as usize)
+                                .ok_or(StorageError::Overflow)?,
+                        )
+                        .ok_or(StorageError::Overflow)?,
+                )
+                .ok_or(StorageError::Overflow)?;
+        }
+        let memory = self
+            .budget
+            .reserve(bytes.checked_add(4096).ok_or(StorageError::Overflow)?)?;
+        let mut generations = Vec::new();
+        generations
+            .try_reserve_exact(count)
+            .map_err(|_| StorageError::Allocation)?;
+        for generation in self.catalog.entries.iter().filter(|g| {
+            g.instrument == id && g.partition.start().0 < to && g.partition.end().0 > from
+        }) {
+            if matches!((generation.metadata.min_exchange_ts,generation.metadata.max_exchange_ts),(Some(min),Some(max)) if min<to && max>=from)
+            {
+                generations.push(Arc::clone(generation));
+            }
+        }
+        let mut ram = Vec::new();
+        ram.try_reserve_exact(slots)
+            .map_err(|_| StorageError::Allocation)?;
+        for slot in self
+            .slots
+            .iter()
+            .filter(|s| s.instrument == id && !s.buffer.is_empty())
+        {
+            let generation = self
+                .catalog
+                .entries
+                .iter()
+                .find(|g| g.instrument == id && g.directory == slot.segment.directory)
+                .ok_or(StorageError::Corrupt("active segment missing from catalog"))?;
+            let mut rows = Vec::new();
+            rows.try_reserve_exact(slot.buffer.len())
+                .map_err(|_| StorageError::Allocation)?;
+            for index in 0..slot.buffer.len() {
+                let timestamp = slot.buffer.exchange_ts[index];
+                if from <= timestamp && timestamp < to {
+                    rows.push(RamRow {
+                        ordinal: slot
+                            .segment
+                            .metadata
+                            .committed_rows
+                            .checked_add(index as u64)
+                            .ok_or(StorageError::Overflow)?,
+                        trade: slot.buffer.trade(index)?,
+                    });
+                }
+            }
+            ram.push(RamSegment {
+                key: generation.key,
+                rows,
+            });
+        }
+        Ok(TradeSnapshot {
+            instrument: id,
+            from,
+            to,
+            revision,
+            generations,
+            ram,
+            budget: Arc::clone(&self.budget),
+            resources: Arc::clone(&self.resources),
+            authenticator: Arc::clone(&self.authenticator),
+            max_id: self.config.trades.max_trade_id_bytes as usize,
+            _memory: memory,
+            _owner: self.registry.owner_guard(),
+        })
+    }
+    fn inspect(&self, id: InstrumentId, offset: usize, limit: usize) -> Result<CatalogPage> {
+        self.ensure_available()?;
+        let revision = self.catalog.revision(id)?;
+        if limit == 0 {
+            return Err(StorageError::Invalid("inspection limit must be positive"));
+        }
+        let count = self
+            .catalog
+            .entries
+            .iter()
+            .filter(|g| g.instrument == id)
+            .count();
+        let output = limit.min(count.saturating_sub(offset));
+        let memory = self.budget.reserve(
+            count
+                .checked_mul(size_of::<&Arc<Generation>>())
+                .and_then(|n| output.checked_mul(16_384).and_then(|b| n.checked_add(b)))
+                .and_then(|n| n.checked_add(1024))
+                .ok_or(StorageError::Overflow)?,
+        )?;
+        let mut ordered = Vec::new();
+        ordered
+            .try_reserve_exact(count)
+            .map_err(|_| StorageError::Allocation)?;
+        ordered.extend(self.catalog.entries.iter().filter(|g| g.instrument == id));
+        ordered.sort_unstable_by_key(|g| g.key);
+        let mut items = Vec::new();
+        items
+            .try_reserve_exact(output)
+            .map_err(|_| StorageError::Allocation)?;
+        for generation in ordered.iter().skip(offset).take(output) {
+            let buffered_rows = self
+                .slots
+                .iter()
+                .find(|s| s.instrument == id && s.segment.directory == generation.directory)
+                .map_or(0, |s| s.buffer.len() as u64);
+            items.push(SegmentInfo {
+                partition: generation.partition.name().into(),
+                id: format!("{:06}", generation.key.sequence),
+                metadata: generation.metadata.clone(),
+                buffered_rows,
+            });
+        }
+        let next = offset
+            .checked_add(items.len())
+            .ok_or(StorageError::Overflow)?;
+        Ok(CatalogPage {
+            instrument_id: id,
+            revision,
+            items,
+            next_offset: (next < count).then_some(next),
+            _memory: memory,
+        })
+    }
     fn stats(&self) -> EngineStats {
         EngineStats {
             active_buffers: self.slots.len(),
             buffered_rows: self.slots.iter().map(|s| s.buffer.len() as u64).sum(),
-            managed_memory_bytes: self.budget.used() + self.workspace_bytes,
+            managed_memory_bytes: self.budget.used() + self.maintenance.used(),
             foreground_limit_bytes: self.limit,
-            maintenance_reserved_bytes: self.workspace_bytes,
+            maintenance_reserved_bytes: self.maintenance.used(),
             failure: self.failure.clone(),
+            catalog_segments: self.catalog.entries.len(),
+            retired_generations: self.catalog.retired_count(),
         }
     }
 }
@@ -638,11 +1007,18 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
                 Command::Register(metadata, reply) => {
                     let result = writer
                         .ensure_available()
-                        .and_then(|()| writer.registry.register_instrument(metadata));
+                        .and_then(|()| writer.registry.register_instrument(metadata))
+                        .and_then(|registration| {
+                            if let Err(error) = writer.catalog.register(metadata) {
+                                writer.fail(&error);
+                                return Err(error);
+                            }
+                            Ok(registration)
+                        });
                     let _ = reply.send(result);
                 }
                 Command::Metadata(id, reply) => {
-                    let _ = reply.send(writer.registry.instrument_metadata(id));
+                    let _ = reply.send(writer.catalog.metadata(id));
                 }
                 Command::Append(id, payload, reply) => {
                     let result = unix_now()
@@ -659,8 +1035,21 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
                 Command::Stats(reply) => {
                     let _ = reply.send(Ok(writer.stats()));
                 }
+                Command::Seal(id, reply) => {
+                    let result = writer.seal_instrument(id, origin.elapsed());
+                    if let Err(ref error) = result {
+                        writer.fail(error);
+                    }
+                    let _ = reply.send(result);
+                }
+                Command::Capture(id, from, to, reply) => {
+                    let _ = reply.send(writer.capture(id, from, to));
+                }
+                Command::Inspect(id, offset, limit, reply) => {
+                    let _ = reply.send(writer.inspect(id, offset, limit));
+                }
                 Command::Shutdown(reply) => {
-                    let result = writer.flush_all(origin.elapsed());
+                    let result = writer.seal_all(origin.elapsed());
                     let _ = reply.send(result);
                     break;
                 }
@@ -732,10 +1121,18 @@ mod tests {
         let maintenance = MemoryBudget::new(4 * 1_048_576);
         let workspace_bytes = config.workspace_bytes().unwrap();
         let registry = Registry::open(&config.storage.data_dir, 86_400_000_000_000).unwrap();
+        let mut catalog = Catalog::load(&registry, Arc::clone(&budget)).unwrap();
+        catalog.register(instrument()).unwrap();
+        let resources = Resources::new(256, 128, limit, true);
         let mut slots = Vec::new();
         slots.reserve_exact(config.storage.max_active_buffers as usize);
         Writer {
             registry,
+            catalog,
+            resources,
+            authenticator: Arc::new(RandomState::new()),
+            maintenance: Arc::clone(&maintenance),
+            disk_headroom: 128 * 1_048_576,
             slots,
             limit,
             _fixed: budget.reserve(fixed).unwrap(),
@@ -743,7 +1140,6 @@ mod tests {
             budget,
             config,
             failure: None,
-            workspace_bytes,
         }
     }
     #[test]
@@ -780,7 +1176,11 @@ mod tests {
             metadata.uuid
         ));
         let (_, metadata) = recovery::selected(&path).unwrap().unwrap();
-        assert_eq!(metadata.committed_rows, 3);
+        assert_eq!(metadata.committed_rows, 2);
+        let (_, next) = recovery::selected(&path.parent().unwrap().join("000002"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(next.committed_rows, 1);
     }
     #[test]
     fn whole_batch_validation_precedes_acceptance() {
@@ -847,7 +1247,7 @@ mod tests {
             .unwrap()
             .join("000001");
         let (_, old) = recovery::selected(&first).unwrap().unwrap();
-        assert_eq!(old.state, "sealing");
+        assert_eq!(old.state, "sealed");
         assert_eq!(old.committed_rows, 2);
         writer.tick(Duration::from_secs(3600)).unwrap();
         assert!(writer.slots.is_empty());
@@ -1041,7 +1441,7 @@ mod tests {
             .unwrap()
             .join("000001");
         let (_, metadata) = recovery::selected(&first).unwrap().unwrap();
-        assert_eq!(metadata.state, "sealing");
+        assert_eq!(metadata.state, "sealed");
         assert!(metadata.physical_bytes().unwrap() <= 1_048_576);
         writer.flush_all(Duration::ZERO).unwrap();
     }

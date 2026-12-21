@@ -67,6 +67,7 @@ pub(crate) fn atomic_metadata<T: Serialize>(path: &Path, value: &T) -> Result<()
         .open(&temporary)?;
     file.write_all(text.as_bytes())?;
     file.sync_all()?;
+    drop(file);
     fs::rename(&temporary, path)?;
     let parent = path.parent().ok_or(StorageError::Invalid(
         "metadata requires a parent directory",
@@ -77,6 +78,37 @@ pub(crate) fn atomic_metadata<T: Serialize>(path: &Path, value: &T) -> Result<()
 pub(crate) fn sync_directory(path: &Path) -> Result<()> {
     File::open(path)?.sync_all()?;
     Ok(())
+}
+
+/// Retired published generations are flat. Reject unexpected trees instead of
+/// recursing through untrusted content with unbounded directory handles.
+pub(crate) fn remove_generation(path: &Path) -> Result<()> {
+    directory(path)?;
+    for entry in fs::read_dir(path)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name
+            .to_str()
+            .ok_or(StorageError::Corrupt("invalid retired file name"))?;
+        if !crate::column::COLUMN_FILES.contains(&name)
+            && !matches!(name, "time.idx" | "integrity.idx" | "segment.meta")
+        {
+            return Err(StorageError::Corrupt("unexpected retired generation entry"));
+        }
+        if !entry.file_type()?.is_file() {
+            return Err(StorageError::Corrupt(
+                "retired generation contains non-file entry",
+            ));
+        }
+    }
+    for entry in fs::read_dir(path)? {
+        fs::remove_file(entry?.path())?;
+    }
+    fs::remove_dir(path)?;
+    sync_directory(
+        path.parent()
+            .ok_or(StorageError::Corrupt("retired generation lacks parent"))?,
+    )
 }
 
 #[cfg(test)]
@@ -227,6 +259,25 @@ mod tests {
             sync_directory(&root.path().join("missing")),
             Err(StorageError::Io(_))
         ));
+    }
+
+    #[test]
+    fn retired_cleanup_validates_every_entry_before_removing_files() {
+        let root = tempdir().unwrap();
+        let generation = root.path().join("gen_1");
+        fs::create_dir(&generation).unwrap();
+        let known = generation.join("segment.meta");
+        fs::write(&known, b"evidence").unwrap();
+        let unexpected = generation.join("nested");
+        fs::create_dir(&unexpected).unwrap();
+        assert!(matches!(
+            remove_generation(&generation),
+            Err(StorageError::Corrupt(_))
+        ));
+        assert_eq!(fs::read(&known).unwrap(), b"evidence");
+        fs::remove_dir(unexpected).unwrap();
+        remove_generation(&generation).unwrap();
+        assert!(!generation.exists());
     }
 
     #[test]
