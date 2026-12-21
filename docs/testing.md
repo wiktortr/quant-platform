@@ -210,7 +210,7 @@ Open `target/coverage/unit/html/index.html` or `target/coverage/full/html/index.
 JSON, raw/filtered LCOV and missing-line reports are saved alongside the HTML
 directories. Test modules must remain the final item in the source file; the
 runner rejects code following a test module to avoid excluding production code.
-The [current M4 coverage report](reports/coverage-m4-2026-12-18.md) contains the
+The [current M5 coverage report](reports/coverage-m5-2026-12-21.md) contains the
 actual results, scope, platform differences and remaining gaps. The current
 report measures unique production lines, without function/region/branch totals.
 
@@ -237,3 +237,19 @@ shutdown ownership, restart and bounded pagination. A 32-case property compares
 randomized out-of-order data against a naive stable reference across RAM, flush,
 seal and restart in addition to the earlier property suites. See the
 [M4 implementation report](milestones/m4.md) for measured results.
+
+## 14. M5 verification
+
+Unit tests remain inline in compression.rs, maintenance.rs, retention.rs,
+engine.rs and memory.rs. They exercise exact index encoding, invalid frame bounds,
+CRC/truncation errors, whole-generation byte/block preservation, publication fault
+boundaries, scheduling eligibility, queue/thread admission, shared disk plans,
+strict retention cutoffs, persistent markers, pinned disk/RAM views and competing
+retention/compression. A 16-case inline property compares randomized raw and
+compressed queries, old/new pagination revisions and readers after retirement.
+
+The M5 integration suite covers automatic two-worker bounded scheduling,
+projection, pagination, compressed restart, corruption of an unselected column,
+startup retention/no resurrection, whole-batch expired-write rejection and
+shutdown with maintenance. Run the disposable `m5_maintenance` example for a
+correctness smoke check. See [M5 report](milestones/m5.md) for measured results.

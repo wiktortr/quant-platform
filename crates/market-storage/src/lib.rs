@@ -3,11 +3,13 @@ mod active;
 pub mod buffer;
 mod catalog;
 pub mod column;
+mod compression;
 mod config;
 pub mod engine;
 mod error;
 mod filesystem;
 mod index;
+mod maintenance;
 #[allow(unsafe_code)]
 mod mapped;
 mod memory;
@@ -16,6 +18,7 @@ pub mod partition;
 pub mod query;
 mod recovery;
 mod resources;
+mod retention;
 mod sealing;
 pub mod segment;
 

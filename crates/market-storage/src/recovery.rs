@@ -240,6 +240,16 @@ pub(crate) fn index_checksums(
             metadata.indexes["time"].data_bytes,
             metadata.indexes["time"].data_bytes,
         )?,
+        compression: if metadata.codec == "zstd" {
+            Some(crc_range(
+                &directory.join("compression.idx"),
+                0,
+                metadata.indexes["compression"].data_bytes,
+                metadata.indexes["compression"].data_bytes,
+            )?)
+        } else {
+            None
+        },
         integrity: crc_range(
             &directory.join("integrity.idx"),
             0,
@@ -285,9 +295,17 @@ pub(crate) fn recover(directory: &Path, metadata: &SegmentMetadata, max_id: usiz
     }
     Ok(())
 }
-pub(crate) fn startup(registry: &Registry, max_id: usize) -> Result<()> {
+pub(crate) fn startup(
+    registry: &Registry,
+    max_id: usize,
+    budget: &std::sync::Arc<crate::memory::MemoryBudget>,
+) -> Result<()> {
     visit(registry, &mut |_, _, _, directory, metadata| {
-        recover(&directory, &metadata, max_id)?;
+        if metadata.codec == "zstd" {
+            crate::compression::validate(&directory, &metadata, max_id, budget)?;
+        } else {
+            recover(&directory, &metadata, max_id)?;
+        }
         let current_tmp = directory
             .parent()
             .ok_or(StorageError::Corrupt("generation lacks segment"))?
@@ -376,6 +394,11 @@ pub(crate) fn visit(
                     continue;
                 }
                 let number = sequence(name)?;
+                filesystem::directory(&segment.path())?;
+                if crate::retention::is_retired(&segment.path())? {
+                    crate::retention::cleanup(&segment.path())?;
+                    continue;
+                }
                 if let Some((directory, metadata)) = selected(&segment.path())? {
                     if metadata.state == "active" {
                         if active {

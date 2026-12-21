@@ -197,18 +197,21 @@ fn open(
     length: u64,
     resources: &Resources,
     diagnostics: &mut QueryDiagnostics,
+    max_id: usize,
 ) -> Result<ColumnRead> {
-    let read = resources.open(
-        &generation.directory.join(name),
+    let read = resources.logical(
+        &generation.directory,
+        &generation.metadata,
+        name,
         length,
-        generation.metadata.state == "sealed",
         Arc::clone(&generation.owner),
         Arc::clone(&generation.pin),
+        crate::compression::block_bound(&generation.metadata, max_id)?,
     )?;
-    if matches!(read, ColumnRead::Mapped(_)) {
+    if read.mapped_opens() != 0 {
         diagnostics.mapped_opens = diagnostics
             .mapped_opens
-            .checked_add(1)
+            .checked_add(read.mapped_opens())
             .ok_or(StorageError::Overflow)?;
     }
     Ok(read)
@@ -335,6 +338,7 @@ impl TradeSnapshot {
                     size,
                     &self.resources,
                     &mut diagnostics,
+                    self.max_id,
                 )?;
                 if read.crc(0, size)? != crc {
                     return Err(StorageError::Corrupt("query index checksum mismatch"));
@@ -346,13 +350,15 @@ impl TradeSnapshot {
                 generation.metadata.indexes["time"].data_bytes,
                 &self.resources,
                 &mut diagnostics,
+                self.max_id,
             )?;
             let mut timestamps = open(
                 generation,
                 "exchange_ts.col",
-                generation.metadata.columns["exchange_ts"].data_bytes,
+                generation.metadata.columns["exchange_ts"].original_bytes,
                 &self.resources,
                 &mut diagnostics,
+                self.max_id,
             )?;
             let mut integrity = open(
                 generation,
@@ -360,6 +366,7 @@ impl TradeSnapshot {
                 generation.metadata.indexes["integrity"].data_bytes,
                 &self.resources,
                 &mut diagnostics,
+                self.max_id,
             )?;
             let mut next_row = 0u64;
             for block_index in 0..generation.metadata.committed_blocks {
@@ -526,6 +533,7 @@ impl TradeSnapshot {
             generation.metadata.indexes["integrity"].data_bytes,
             &self.resources,
             diagnostics,
+            self.max_id,
         )?;
         let mut expected = [0u8; 32];
         checks.read(
@@ -552,6 +560,7 @@ impl TradeSnapshot {
                     generation.metadata.trade_id_offsets.data_bytes,
                     &self.resources,
                     diagnostics,
+                    self.max_id,
                 )?;
                 let end_row = block
                     .start
@@ -581,9 +590,10 @@ impl TradeSnapshot {
                 let mut payload = open(
                     generation,
                     "trade_id.col",
-                    generation.metadata.columns["trade_id"].data_bytes,
+                    generation.metadata.columns["trade_id"].original_bytes,
                     &self.resources,
                     diagnostics,
+                    self.max_id,
                 )?;
                 if payload.crc(start, length)? != crc_value(&expected, 5)? {
                     return Err(StorageError::Corrupt("ID payload checksum mismatch"));
@@ -600,9 +610,10 @@ impl TradeSnapshot {
                 let mut read = open(
                     generation,
                     &format!("{name}.col"),
-                    generation.metadata.columns[name].data_bytes,
+                    generation.metadata.columns[name].original_bytes,
                     &self.resources,
                     diagnostics,
+                    self.max_id,
                 )?;
                 let start = block
                     .start

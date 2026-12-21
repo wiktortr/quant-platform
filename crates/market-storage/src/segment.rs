@@ -1,4 +1,4 @@
-//! Version-one active, sealing and immutable sealed raw metadata.
+//! Version-one active, sealing and immutable raw/Zstd generation metadata.
 use crate::{Result, StorageError, filesystem};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs::File, io::Write, num::NonZeroU64, path::Path};
@@ -15,6 +15,8 @@ pub struct FileDescriptor {
 pub struct IndexChecksums {
     pub time: u32,
     pub integrity: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compression: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,6 +39,8 @@ pub struct SegmentMetadata {
     pub index_checksums: Option<IndexChecksums>,
     pub sorted: bool,
     pub codec: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compression_level: Option<u64>,
     pub block_rows: u32,
     pub columns: BTreeMap<String, FileDescriptor>,
     pub trade_id_offsets: FileDescriptor,
@@ -65,6 +69,7 @@ impl SegmentMetadata {
             index_checksums: None,
             sorted: false,
             codec: "none".into(),
+            compression_level: None,
             block_rows,
             columns: [
                 "exchange_ts",
@@ -92,7 +97,7 @@ impl SegmentMetadata {
             || self.format_version != 1
             || self.schema_version != 1
             || !matches!(self.state.as_str(), "active" | "sealing" | "sealed")
-            || self.codec != "none"
+            || !matches!(self.codec.as_str(), "none" | "zstd")
             || self.block_rows == 0
         {
             return Err(StorageError::Corrupt("unsupported raw segment descriptor"));
@@ -103,13 +108,29 @@ impl SegmentMetadata {
         {
             return Err(StorageError::Corrupt("invalid sealed lifecycle descriptor"));
         }
+        let compressed = self.codec == "zstd";
+        if compressed
+            && (self.committed_blocks > u64::from(u32::MAX)
+                || self.state != "sealed"
+                || !matches!(self.compression_level, Some(1..=22))
+                || self.index_checksums.and_then(|c| c.compression).is_none())
+            || !compressed
+                && (self.compression_level.is_some()
+                    || self
+                        .index_checksums
+                        .is_some_and(|c| c.compression.is_some()))
+        {
+            return Err(StorageError::Corrupt("invalid compression lifecycle"));
+        }
         let rows = self.committed_rows;
         let expected = Self::empty(
             NonZeroU64::new(self.generation).ok_or(StorageError::Overflow)?,
             self.created_at_ns,
             self.block_rows,
         )?;
-        if self.columns.len() != expected.columns.len() || self.indexes.len() != 2 {
+        if self.columns.len() != expected.columns.len()
+            || self.indexes.len() != if compressed { 3 } else { 2 }
+        {
             return Err(StorageError::Corrupt("missing or unknown file descriptors"));
         }
         for name in expected.columns.keys() {
@@ -120,14 +141,17 @@ impl SegmentMetadata {
             let bytes = match name.as_str() {
                 "side" => rows,
                 "trade_id" => {
-                    if descriptor.data_bytes < rows || (rows == 0 && descriptor.data_bytes != 0) {
+                    if descriptor.original_bytes < rows
+                        || (rows == 0 && descriptor.original_bytes != 0)
+                    {
                         return Err(StorageError::Corrupt("invalid ID payload size"));
                     }
-                    descriptor.data_bytes
+                    descriptor.original_bytes
                 }
                 _ => rows.checked_mul(8).ok_or(StorageError::Overflow)?,
             };
-            if descriptor.data_bytes != bytes || descriptor.original_bytes != bytes {
+            if (!compressed && descriptor.data_bytes != bytes) || descriptor.original_bytes != bytes
+            {
                 return Err(StorageError::Corrupt("raw column size mismatch"));
             }
         }
@@ -157,6 +181,20 @@ impl SegmentMetadata {
                 return Err(StorageError::Corrupt("index descriptor mismatch"));
             }
         }
+        if compressed {
+            let bytes = self
+                .committed_blocks
+                .checked_mul(6 * 32)
+                .ok_or(StorageError::Overflow)?;
+            if self.indexes.get("compression")
+                != Some(&FileDescriptor {
+                    data_bytes: bytes,
+                    original_bytes: bytes,
+                })
+            {
+                return Err(StorageError::Corrupt("compression index size mismatch"));
+            }
+        }
         if rows == 0 {
             if self.committed_blocks != 0
                 || self.min_exchange_ts.is_some()
@@ -183,7 +221,15 @@ impl SegmentMetadata {
     pub(crate) fn file_lengths(&self) -> impl Iterator<Item = (String, u64)> + '_ {
         self.columns
             .iter()
-            .map(|(name, d)| (format!("{name}.col"), d.data_bytes))
+            .map(|(name, d)| {
+                (
+                    format!(
+                        "{name}.col{}",
+                        if self.codec == "zstd" { ".zst" } else { "" }
+                    ),
+                    d.data_bytes,
+                )
+            })
             .chain(std::iter::once((
                 "trade_id.offsets".into(),
                 self.trade_id_offsets.data_bytes,

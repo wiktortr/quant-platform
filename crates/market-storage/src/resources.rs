@@ -15,15 +15,76 @@ pub(crate) struct Resources {
     maps: Arc<MemoryBudget>,
     virtual_bytes: Arc<MemoryBudget>,
     pub(crate) mmap: bool,
+    budget: Arc<MemoryBudget>,
 }
 impl Resources {
+    #[cfg(test)]
     pub(crate) fn new(open: usize, mapped: usize, virtual_bytes: usize, mmap: bool) -> Arc<Self> {
+        Self::with_budget(open, mapped, MemoryBudget::new(virtual_bytes), mmap, 16)
+    }
+    pub(crate) fn with_budget(
+        open: usize,
+        mapped: usize,
+        budget: Arc<MemoryBudget>,
+        mmap: bool,
+        reserved: usize,
+    ) -> Arc<Self> {
         Arc::new(Self {
-            fds: MemoryBudget::new(open.saturating_sub(16)),
+            fds: MemoryBudget::new(open.saturating_sub(reserved)),
             maps: MemoryBudget::new(mapped),
-            virtual_bytes: MemoryBudget::new(virtual_bytes),
+            virtual_bytes: MemoryBudget::new(budget.available()),
+            budget,
             mmap,
         })
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn logical(
+        &self,
+        directory: &Path,
+        metadata: &crate::segment::SegmentMetadata,
+        name: &str,
+        prefix: u64,
+        owner: Arc<File>,
+        pin: Arc<()>,
+        limit: usize,
+    ) -> Result<ColumnRead> {
+        if metadata.codec == "zstd"
+            && let Some(column) = crate::compression::COLUMN_NAMES
+                .iter()
+                .position(|c| name == format!("{c}.col"))
+        {
+            let data = self.open(
+                &directory.join(format!("{name}.zst")),
+                metadata.columns[crate::compression::COLUMN_NAMES[column]].data_bytes,
+                true,
+                Arc::clone(&owner),
+                Arc::clone(&pin),
+            )?;
+            let index = self.open(
+                &directory.join("compression.idx"),
+                metadata.indexes["compression"].data_bytes,
+                true,
+                owner,
+                pin,
+            )?;
+            return Ok(ColumnRead::Compressed(Box::new(
+                crate::compression::FrameReader::open(
+                    data,
+                    index,
+                    column as u8,
+                    metadata,
+                    limit,
+                    Arc::clone(&self.budget),
+                )?,
+            )));
+        }
+        self.open(
+            &directory.join(name),
+            prefix,
+            metadata.state == "sealed",
+            owner,
+            pin,
+        )
     }
     pub(crate) fn open(
         &self,
@@ -58,6 +119,7 @@ impl Resources {
     }
 }
 pub(crate) enum ColumnRead {
+    Compressed(Box<crate::compression::FrameReader>),
     Mapped(MappedFile),
     Positional {
         file: File,
@@ -66,8 +128,17 @@ pub(crate) enum ColumnRead {
     },
 }
 impl ColumnRead {
+    pub(crate) fn mapped_opens(&self) -> u64 {
+        match self {
+            Self::Mapped(_) => 1,
+            Self::Compressed(reader) => reader.mapped_opens(),
+            Self::Positional { .. } => 0,
+        }
+    }
+
     pub(crate) fn read(&mut self, start: u64, bytes: &mut [u8]) -> Result<()> {
         match self {
+            Self::Compressed(reader) => reader.read(start, bytes)?,
             Self::Mapped(file) => bytes.copy_from_slice(file.range(start, bytes.len())?),
             Self::Positional { file, prefix, .. } => {
                 if start

@@ -1,24 +1,59 @@
 use crate::{Result, StorageError};
 use std::sync::{
     Arc,
-    atomic::{AtomicUsize, Ordering},
+    atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 
 pub(crate) struct MemoryBudget {
     limit: usize,
     floor: usize,
     used: AtomicUsize,
+    disk_reserved: AtomicU64,
 }
 pub(crate) struct Reservation {
     budget: Arc<MemoryBudget>,
     bytes: usize,
 }
+pub(crate) struct DiskReservation {
+    budget: Arc<MemoryBudget>,
+    bytes: u64,
+}
+impl Drop for DiskReservation {
+    fn drop(&mut self) {
+        self.budget
+            .disk_reserved
+            .fetch_sub(self.bytes, Ordering::AcqRel);
+    }
+}
 impl MemoryBudget {
+    /// Associated shared temporary-disk pool; all owner/codec maintenance uses
+    /// this same budget, preventing concurrent preflights from overbooking.
+    pub(crate) fn reserve_disk(
+        self: &Arc<Self>,
+        available: u64,
+        planned: u64,
+        headroom: u64,
+    ) -> Result<DiskReservation> {
+        let usable = available
+            .checked_sub(headroom)
+            .ok_or(StorageError::Limit("insufficient temporary disk space"))?;
+        self.disk_reserved
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+                used.checked_add(planned).filter(|n| *n <= usable)
+            })
+            .map_err(|_| StorageError::Limit("temporary disk reservation backpressure"))?;
+        Ok(DiskReservation {
+            budget: Arc::clone(self),
+            bytes: planned,
+        })
+    }
+
     pub(crate) fn new(limit: usize) -> Arc<Self> {
         Arc::new(Self {
             limit,
             floor: 0,
             used: AtomicUsize::new(0),
+            disk_reserved: AtomicU64::new(0),
         })
     }
     pub(crate) fn with_floor(limit: usize, floor: usize) -> Arc<Self> {
@@ -26,6 +61,7 @@ impl MemoryBudget {
             limit,
             floor,
             used: AtomicUsize::new(0),
+            disk_reserved: AtomicU64::new(0),
         })
     }
     pub(crate) fn reserve_critical(self: &Arc<Self>, bytes: usize) -> Result<Reservation> {
@@ -102,5 +138,17 @@ mod tests {
         assert_eq!(budget.available(), 60);
         drop(critical);
         assert_eq!(budget.used(), 0);
+    }
+    #[test]
+    fn concurrent_disk_plans_cannot_overbook_and_release_on_failure() {
+        let budget = MemoryBudget::new(1);
+        let first = budget.reserve_disk(100, 60, 10).unwrap();
+        assert!(budget.reserve_disk(100, 31, 10).is_err());
+        assert!(budget.reserve_disk(0, 0, 1).is_err());
+        let second = budget.reserve_disk(100, 30, 10).unwrap();
+        drop(first);
+        drop(second);
+        assert!(budget.reserve_disk(100, 90, 10).is_ok());
+        assert!(budget.reserve_disk(100, u64::MAX, 0).is_err());
     }
 }

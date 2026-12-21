@@ -1,5 +1,8 @@
 # M4 — Sealing and queries
 
+Historical M4 baseline: [M5](m5-maintenance.md) adds compressed reads, background
+maintenance, shared disk planning and persistent retention.
+
 The embedded `StorageEngine` now supports `seal`, `snapshot_trades`,
 `scan_trades` and `list_segments`. The network server remains configuration-only
 until M6. See the [M4 report](milestones/m4.md) and

@@ -1,9 +1,9 @@
 # Market Data Storage Engine
 
 Technical specification v2.0.
-Status: M4 — immutable sealing, catalog, indexed projected queries and pinned snapshots implemented.
-See [M4 implementation report](docs/milestones/m4.md),
-[M4 engine behavior](docs/m4-query-engine.md) and [coverage](docs/reports/coverage-m4-2026-12-18.md).
+Status: M5 — background Zstd compression and persistent whole-segment retention implemented.
+See [M5 implementation report](docs/milestones/m5.md),
+[maintenance behavior](docs/m5-maintenance.md) and [coverage](docs/reports/coverage-m5-2026-12-21.md).
 
 ## Purpose
 
@@ -77,7 +77,7 @@ The binary does not load .env files automatically.
   layout validation, UTC partitions, bounded column buffers, raw readers/writers
   and basic segment metadata.
   M3 adds a bounded writer; M4 adds stable sealing, a catalog, projected queries,
-  pinned RAM/disk snapshots and read-only mmap.
+  pinned RAM/disk snapshots and read-only mmap. M5 adds background Zstd and retention.
 - `market-protocol`: v1 registration contract and domain conversion.
 - `market-client`: client-side registration validation and request preparation.
 - `market-data-server`: configuration loading, validation and bootstrap CLI.
@@ -96,7 +96,7 @@ M1 was checked locally on macOS arm64; see the report for actual results.
 
 ## Test coverage
 
-[Measured coverage report](docs/reports/coverage-m4-2026-12-18.md): component unit
+[Measured coverage report](docs/reports/coverage-m5-2026-12-21.md): component unit
 results, complete-suite results, per-file coverage and remaining gaps.
 See [reproduction instructions](docs/testing.md#11-unit-tests-and-coverage).
 
@@ -133,8 +133,19 @@ cargo run -p market-storage --example m4_query --locked
 The disposable example compares RAM and sealed snapshots, reads projected rows
 through mmap, and paginates after restart. See [query behavior](docs/m4-query-engine.md).
 
+## M5 library example
+
+```sh
+cargo run -p market-storage --example m5_maintenance --locked
+```
+
+This checks background compression, a pinned older reader and compressed restart
+using disposable files. See [maintenance behavior](docs/m5-maintenance.md).
+Retention is disabled for synthetic historical timestamps. Enabling retention or
+shortening its duration can permanently delete expired segments on open.
+
 ## Remaining milestones
 
-Compression and retention are M5; REST, the network client and OpenAPI are M6.
-The server binary remains configuration-only. Benchmarks and deployment are
-scheduled for M7/M8. No performance measurements are claimed.
+REST, the network client and OpenAPI are M6. The server binary remains
+configuration-only. Benchmarks and deployment are scheduled for M7/M8.
+No performance measurements are claimed.

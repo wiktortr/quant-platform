@@ -45,6 +45,9 @@ impl RawColumnReader {
         max_id_bytes: usize,
     ) -> Result<Self> {
         metadata.validate()?;
+        if metadata.codec != "none" {
+            return Err(StorageError::Invalid("raw reader requires raw columns"));
+        }
         Self::open_inner(
             directory,
             metadata.committed_rows,

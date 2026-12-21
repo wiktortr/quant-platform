@@ -26,6 +26,8 @@ fn config(root: &Path) -> EngineConfig {
         max_batch_rows: 1000,
         queue_capacity: 8,
     };
+    config.trades.retention.enabled = false;
+    config.trades.compression.enabled = false;
     config.storage.data_dir = root.to_str().unwrap().into();
     config.storage.memory_budget_mb = 12;
     config.storage.maintenance_memory_reserve_mb = 4;

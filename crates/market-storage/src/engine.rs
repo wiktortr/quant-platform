@@ -1,15 +1,16 @@
 //! One bounded owner thread; no HTTP/runtime dependency and no global I/O mutex.
 use crate::{
-    Registration, Registry, Result, StorageConfig, StorageError, TradesConfig,
+    MaintenanceConfig, Registration, Registry, Result, StorageConfig, StorageError, TradesConfig,
     active::ActiveSegment,
     buffer::ColumnBuffer,
     catalog::{Catalog, CatalogPage, Generation, SegmentInfo},
-    filesystem,
+    compression, filesystem,
+    maintenance::{Background, Completed},
     memory::{MemoryBudget, Reservation},
     query::{Query, QueryPage, RamRow, RamSegment, TradeSnapshot},
     recovery,
     resources::Resources,
-    sealing,
+    retention, sealing,
     segment::SegmentMetadata,
 };
 use market_types::{InstrumentId, InstrumentMetadata, Trade};
@@ -149,6 +150,9 @@ pub struct EngineStats {
     pub failure: Option<String>,
     pub catalog_segments: usize,
     pub retired_generations: usize,
+    pub compression_pending: usize,
+    pub compression_completed: u64,
+    pub maintenance_error: Option<String>,
 }
 struct Payload {
     rows: Vec<Trade>,
@@ -184,11 +188,78 @@ impl StorageEngine {
     }
     /// Use the parsed maintenance.min_free_disk_mb value when composing the engine.
     pub fn open_with_disk_headroom(config: EngineConfig, min_free_disk_mb: u64) -> Result<Self> {
-        if min_free_disk_mb == 0 {
+        Self::open_with_maintenance(
+            config,
+            MaintenanceConfig {
+                min_free_disk_mb,
+                ..MaintenanceConfig::default()
+            },
+        )
+    }
+    pub fn open_with_maintenance(config: EngineConfig, options: MaintenanceConfig) -> Result<Self> {
+        let min_free_disk_mb = options.min_free_disk_mb;
+        if min_free_disk_mb == 0
+            || options.max_pending_tasks == 0
+            || options.cleanup_interval.get() == 0
+        {
             return Err(StorageError::Invalid("disk headroom must be positive"));
         }
         let disk_headroom = crate::mib_bytes(min_free_disk_mb)?;
+        if config.trades.compression.codec != "zstd"
+            || !(1..=22).contains(&config.trades.compression.level)
+            || config.trades.compression.workers == 0
+            || config.trades.compression.check_interval.get() == 0
+            || config.trades.retention.duration.get() == 0
+            || config.trades.retention.check_interval.get() == 0
+        {
+            return Err(StorageError::Invalid(
+                "invalid compression/retention configuration",
+            ));
+        }
+        let workers = if config.trades.compression.enabled {
+            usize::try_from(config.trades.compression.workers)
+                .map_err(|_| StorageError::Overflow)?
+        } else {
+            0
+        };
+        let reserved = workers
+            .checked_mul(12)
+            .and_then(|n| n.checked_add(16))
+            .ok_or(StorageError::Overflow)?;
+        if workers > 0
+            && usize::try_from(config.storage.max_open_files).map_err(|_| StorageError::Overflow)?
+                < reserved.checked_add(8).ok_or(StorageError::Overflow)?
+        {
+            return Err(StorageError::Invalid(
+                "insufficient handles for writer, compression workers and queries",
+            ));
+        }
         let (limit, fixed, ingress_limit) = config.validate()?;
+        if workers > 0 {
+            let block = usize::try_from(config.trades.segment.block_rows)
+                .map_err(|_| StorageError::Overflow)?
+                .checked_mul(
+                    usize::try_from(config.trades.max_trade_id_bytes)
+                        .map_err(|_| StorageError::Overflow)?
+                        .max(8),
+                )
+                .ok_or(StorageError::Overflow)?;
+            let minimum = block
+                .checked_mul(4)
+                .and_then(|n| n.checked_add(5 * 1_048_576))
+                .and_then(|n| n.checked_add(config.workspace_bytes().ok()?))
+                .ok_or(StorageError::Overflow)?;
+            if usize::try_from(crate::mib_bytes(
+                config.storage.maintenance_memory_reserve_mb,
+            )?)
+            .map_err(|_| StorageError::Overflow)?
+                < minimum
+            {
+                return Err(StorageError::Invalid(
+                    "compression workspace cannot preserve sealing progress",
+                ));
+            }
+        }
         let budget = MemoryBudget::with_floor(
             limit,
             usize::try_from(config.storage.max_active_buffers)
@@ -214,6 +285,7 @@ impl StorageEngine {
             &registry,
             usize::try_from(config.trades.max_trade_id_bytes)
                 .map_err(|_| StorageError::Overflow)?,
+            &maintenance,
         )?;
         let mut slots = Vec::new();
         let capacity = usize::try_from(config.storage.max_active_buffers)
@@ -225,12 +297,23 @@ impl StorageEngine {
             return Err(StorageError::Allocation);
         }
         let catalog = Catalog::load(&registry, Arc::clone(&budget))?;
-        let resources = Resources::new(
+        let resources = Resources::with_budget(
             usize::try_from(config.storage.max_open_files).map_err(|_| StorageError::Overflow)?,
             usize::try_from(config.storage.max_mapped_files).map_err(|_| StorageError::Overflow)?,
-            limit,
+            Arc::clone(&budget),
             config.storage.read_mode == "mmap",
+            reserved,
         );
+        let background = if workers > 0 {
+            Some(Background::new(
+                workers,
+                usize::try_from(options.max_pending_tasks).map_err(|_| StorageError::Overflow)?,
+                Arc::clone(&maintenance),
+                &budget,
+            )?)
+        } else {
+            None
+        };
         let mut writer = Writer {
             registry,
             catalog,
@@ -238,6 +321,13 @@ impl StorageEngine {
             authenticator: Arc::new(RandomState::new()),
             maintenance: Arc::clone(&maintenance),
             disk_headroom,
+            background,
+            options,
+            last_compression: None,
+            last_retention: None,
+            last_cleanup: None,
+            compression_completed: 0,
+            maintenance_error: None,
             slots,
             budget: Arc::clone(&budget),
             limit,
@@ -247,6 +337,7 @@ impl StorageEngine {
             _workspace: workspace,
         };
         writer.resume_sealing(unix_now()?)?;
+        writer.maintain(Duration::ZERO, unix_now()?)?;
         let (sender, receiver) = mpsc::sync_channel(config.queue_capacity);
         let worker = thread::Builder::new()
             .name("mdse-writer".into())
@@ -428,6 +519,13 @@ struct Writer {
     authenticator: Arc<RandomState>,
     maintenance: Arc<MemoryBudget>,
     disk_headroom: u64,
+    background: Option<Background>,
+    options: MaintenanceConfig,
+    last_compression: Option<Duration>,
+    last_retention: Option<Duration>,
+    last_cleanup: Option<Duration>,
+    compression_completed: u64,
+    maintenance_error: Option<String>,
     slots: Vec<Slot>,
     budget: Arc<MemoryBudget>,
     limit: usize,
@@ -638,7 +736,7 @@ impl Writer {
                         .ok_or(StorageError::Corrupt("invalid segment name"))?;
                     let number = recovery::sequence(name.strip_suffix(".tmp").unwrap_or(name))?;
                     maximum = maximum.max(number);
-                    if name.ends_with(".tmp") {
+                    if name.ends_with(".tmp") || retention::is_retired(&entry.path())? {
                         continue;
                     }
                     if let Some((directory, metadata)) = recovery::selected(&entry.path())?
@@ -705,6 +803,12 @@ impl Writer {
     ) -> Result<usize> {
         self.ensure_available()?;
         self.registry.instrument_metadata(id)?;
+        if self.config.trades.retention.enabled {
+            let cutoff = retention::cutoff(unix, self.config.trades.retention.duration.get())?;
+            if rows.iter().any(|row| row.exchange_ts().0 < cutoff) {
+                return Err(StorageError::OutsideRetention);
+            }
+        }
         for (accepted, trade) in rows.iter().enumerate() {
             let result = self.append_one(id, trade, now, unix);
             if let Err(error) = result {
@@ -783,11 +887,17 @@ impl Writer {
         for index in 0..self.slots.len() {
             self.flush_slot(index, now)?;
         }
-        Ok(())
+        self.catalog.cleanup()
     }
     fn tick(&mut self, now: Duration) -> Result<()> {
         self.ensure_available()?;
-        self.catalog.cleanup()?;
+        if self.last_cleanup.is_none_or(|last| {
+            now.saturating_sub(last).as_nanos() >= u128::from(self.options.cleanup_interval.get())
+        }) {
+            self.catalog.cleanup()?;
+            self.last_cleanup = Some(now);
+        }
+        self.maintain(now, unix_now()?)?;
         let mut index = 0;
         while index < self.slots.len() {
             let slot = &self.slots[index];
@@ -807,6 +917,140 @@ impl Writer {
             index += 1;
         }
         Ok(())
+    }
+    fn apply_compression(&mut self, completed: Completed) -> Result<()> {
+        match completed.result {
+            Err(error) => {
+                completed
+                    .source
+                    .compression_status
+                    .store(3, std::sync::atomic::Ordering::Release);
+                self.maintenance_error = Some(error.to_string());
+                Ok(())
+            }
+            Ok((directory, metadata)) => {
+                let selected = self.catalog.entries.iter().any(|g| {
+                    g.instrument == completed.source.instrument
+                        && g.key == completed.source.key
+                        && g.directory == completed.source.directory
+                });
+                if !selected {
+                    filesystem::remove_generation(&directory)?;
+                    return Ok(());
+                }
+                let memory = self.budget.reserve_critical(16_384)?;
+                let generation = Generation::new_reserved(
+                    completed.source.instrument,
+                    completed.source.partition.clone(),
+                    completed.source.key.sequence,
+                    directory.clone(),
+                    metadata,
+                    self.registry.owner_guard(),
+                    memory,
+                )?;
+                compression::publish(&directory, &mut |_| Ok(()))?;
+                self.catalog.publish(generation)?;
+                self.catalog.advance(completed.source.instrument)?;
+                self.compression_completed = self
+                    .compression_completed
+                    .checked_add(1)
+                    .ok_or(StorageError::Overflow)?;
+                Ok(())
+            }
+        }
+    }
+    fn finish_background(&mut self) -> Result<()> {
+        if let Some(background) = &mut self.background {
+            let completed = background.finish()?;
+            for result in completed {
+                self.apply_compression(result)?;
+            }
+        }
+        self.catalog.cleanup()
+    }
+    fn maintain(&mut self, now: Duration, unix: i64) -> Result<()> {
+        loop {
+            let completed = match &mut self.background {
+                Some(background) => background.next()?,
+                None => None,
+            };
+            let Some(completed) = completed else {
+                break;
+            };
+            self.apply_compression(completed)?;
+        }
+        if self.config.trades.retention.enabled
+            && self.last_retention.is_none_or(|last| {
+                now.saturating_sub(last).as_nanos()
+                    >= u128::from(self.config.trades.retention.check_interval.get())
+            })
+        {
+            self.apply_retention(unix)?;
+            self.last_retention = Some(now);
+        }
+        if self.last_compression.is_none_or(|last| {
+            now.saturating_sub(last).as_nanos()
+                >= u128::from(self.config.trades.compression.check_interval.get())
+        }) {
+            self.last_compression = Some(now);
+            if let Some(background) = &mut self.background {
+                for source in &self.catalog.entries {
+                    if crate::maintenance::eligible(
+                        &source.metadata,
+                        unix,
+                        self.config.trades.compression.delay.get(),
+                    ) && source
+                        .compression_status
+                        .load(std::sync::atomic::Ordering::Acquire)
+                        != 3
+                        && let Err(error) = background.schedule(
+                            source,
+                            self.config.trades.max_trade_id_bytes as usize,
+                            self.config.trades.compression.level,
+                            self.disk_headroom,
+                        )
+                    {
+                        source
+                            .compression_status
+                            .store(3, std::sync::atomic::Ordering::Release);
+                        self.maintenance_error = Some(error.to_string());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    fn apply_retention(&mut self, unix: i64) -> Result<()> {
+        let cutoff = retention::cutoff(unix, self.config.trades.retention.duration.get())?;
+        let mut index = 0;
+        while index < self.catalog.entries.len() {
+            let generation = &self.catalog.entries[index];
+            let slot = self.slots.iter().position(|s| {
+                s.instrument == generation.instrument && s.segment.directory == generation.directory
+            });
+            let buffered_max =
+                slot.and_then(|n| self.slots[n].buffer.exchange_ts.iter().copied().max());
+            let max = generation
+                .metadata
+                .max_exchange_ts
+                .into_iter()
+                .chain(buffered_max)
+                .max();
+            if max.is_some_and(|max| max < cutoff) {
+                let segment = generation
+                    .directory
+                    .parent()
+                    .ok_or(StorageError::Overflow)?;
+                retention::retire(segment, &mut |_| Ok(()))?;
+                self.catalog.retire_segment(index)?;
+                if let Some(slot) = slot {
+                    self.slots.swap_remove(slot);
+                }
+            } else {
+                index += 1;
+            }
+        }
+        self.catalog.cleanup()
     }
     fn capture(&self, id: InstrumentId, from: i64, to: i64) -> Result<TradeSnapshot> {
         self.ensure_available()?;
@@ -949,6 +1193,20 @@ impl Writer {
                 id: format!("{:06}", generation.key.sequence),
                 metadata: generation.metadata.clone(),
                 buffered_rows,
+                compression_state: if generation.metadata.codec == "zstd" {
+                    "compressed"
+                } else {
+                    match generation
+                        .compression_status
+                        .load(std::sync::atomic::Ordering::Acquire)
+                    {
+                        1 => "queued",
+                        2 => "compressing",
+                        3 => "failed",
+                        _ => "uncompressed",
+                    }
+                }
+                .into(),
             });
         }
         let next = offset
@@ -972,6 +1230,9 @@ impl Writer {
             failure: self.failure.clone(),
             catalog_segments: self.catalog.entries.len(),
             retired_generations: self.catalog.retired_count(),
+            compression_pending: self.background.as_ref().map_or(0, |b| b.pending.len()),
+            compression_completed: self.compression_completed,
+            maintenance_error: self.maintenance_error.clone(),
         }
     }
 }
@@ -991,7 +1252,11 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
             .buffer
             .flush_interval
             .get()
-            .min(writer.config.trades.segment.max_duration.get()),
+            .min(writer.config.trades.segment.max_duration.get())
+            .min(writer.config.trades.compression.check_interval.get())
+            .min(writer.config.trades.retention.check_interval.get())
+            .min(writer.options.cleanup_interval.get())
+            .min(50_000_000),
     );
     loop {
         let envelope = match receiver.recv_timeout(period) {
@@ -999,6 +1264,7 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
             Err(mpsc::RecvTimeoutError::Timeout) => None,
             Err(mpsc::RecvTimeoutError::Disconnected) => {
                 let _ = writer.flush_all(origin.elapsed());
+                let _ = writer.finish_background();
                 break;
             }
         };
@@ -1049,7 +1315,9 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
                     let _ = reply.send(writer.inspect(id, offset, limit));
                 }
                 Command::Shutdown(reply) => {
-                    let result = writer.seal_all(origin.elapsed());
+                    let result = writer
+                        .seal_all(origin.elapsed())
+                        .and_then(|()| writer.finish_background());
                     let _ = reply.send(result);
                     break;
                 }
@@ -1085,6 +1353,8 @@ mod tests {
             max_batch_rows: 1000,
             queue_capacity: 2,
         };
+        config.trades.retention.enabled = false;
+        config.trades.compression.enabled = false;
         config.storage.data_dir = root.to_str().unwrap().into();
         config.storage.memory_budget_mb = 12;
         config.storage.maintenance_memory_reserve_mb = 4;
@@ -1133,6 +1403,13 @@ mod tests {
             authenticator: Arc::new(RandomState::new()),
             maintenance: Arc::clone(&maintenance),
             disk_headroom: 128 * 1_048_576,
+            background: None,
+            options: MaintenanceConfig::default(),
+            last_compression: None,
+            last_retention: None,
+            last_cleanup: None,
+            compression_completed: 0,
+            maintenance_error: None,
             slots,
             limit,
             _fixed: budget.reserve(fixed).unwrap(),
@@ -1444,5 +1721,202 @@ mod tests {
         assert_eq!(metadata.state, "sealed");
         assert!(metadata.physical_bytes().unwrap() <= 1_048_576);
         writer.flush_all(Duration::ZERO).unwrap();
+    }
+    #[test]
+    fn retention_validates_the_whole_batch_before_acceptance_and_keeps_cutoff_rows() {
+        let root = tempfile::tempdir().unwrap();
+        let mut config = config(root.path());
+        config.trades.retention.enabled = true;
+        config.trades.retention.duration = "4ns".to_owned().try_into().unwrap();
+        let mut writer = writer(config);
+        let id = instrument().uuid;
+        writer.registry.register_instrument(instrument()).unwrap();
+        assert!(matches!(
+            writer.append(id, &[row(6), row(5)], Duration::ZERO, 10),
+            Err(StorageError::OutsideRetention)
+        ));
+        assert!(writer.slots.is_empty());
+        writer
+            .append(id, &[row(5), row(6)], Duration::ZERO, 9)
+            .unwrap();
+        writer.apply_retention(10).unwrap();
+        assert_eq!(writer.slots.len(), 1);
+        // A partly expired segment is retained whole, including its older row.
+        assert_eq!(writer.slots[0].buffer.len(), 2);
+        writer.apply_retention(11).unwrap();
+        assert!(writer.slots.is_empty());
+        assert!(writer.catalog.entries.is_empty());
+    }
+    #[test]
+    fn retained_snapshot_reads_disk_and_ram_after_persistent_retirement_and_restart_never_reuses_id()
+     {
+        let root = tempfile::tempdir().unwrap();
+        let config = config(root.path());
+        let mut writer = writer(config.clone());
+        let id = instrument().uuid;
+        writer.registry.register_instrument(instrument()).unwrap();
+        writer.append(id, &[row(1)], Duration::ZERO, 0).unwrap();
+        writer.flush_all(Duration::ZERO).unwrap();
+        writer.append(id, &[row(2)], Duration::ZERO, 0).unwrap();
+        let snapshot = writer.capture(id, 0, 10).unwrap();
+        let source = writer.catalog.entries[0].directory.clone();
+        let segment = source.parent().unwrap().to_path_buf();
+        writer.config.trades.retention.duration = "1ns".to_owned().try_into().unwrap();
+        writer.apply_retention(4).unwrap();
+        assert!(writer.catalog.entries.is_empty());
+        assert!(retention::is_retired(&segment).unwrap());
+        assert!(source.exists());
+        let query = Query {
+            from: 0,
+            to: 10,
+            columns: crate::query::Projection::ALL,
+            limit: 10,
+            max_bytes: 8192,
+            cursor: None,
+        };
+        assert_eq!(snapshot.scan(query.clone()).unwrap().rows.len(), 2);
+        drop(snapshot);
+        writer.catalog.cleanup().unwrap();
+        assert!(!source.exists());
+        drop(writer);
+        let engine = StorageEngine::open(config).unwrap();
+        assert!(engine.list_segments(id, 0, 10).unwrap().items.is_empty());
+        engine.append_trades(id, &[row(3)]).unwrap();
+        assert_eq!(
+            engine.list_segments(id, 0, 10).unwrap().items[0].id,
+            "000002"
+        );
+        engine.shutdown().unwrap();
+    }
+    #[test]
+    fn retention_wins_over_a_pending_compression_without_breaking_pinned_readers() {
+        let root = tempfile::tempdir().unwrap();
+        let mut writer = writer(config(root.path()));
+        let id = instrument().uuid;
+        writer.registry.register_instrument(instrument()).unwrap();
+        writer
+            .append(id, &[row(2), row(1)], Duration::ZERO, 0)
+            .unwrap();
+        writer.seal_all(Duration::ZERO).unwrap();
+        let snapshot = writer.capture(id, 0, 10).unwrap();
+        let source = Arc::clone(&writer.catalog.entries[0]);
+        writer.maintenance = MemoryBudget::new(16 * 1_048_576);
+        let mut background =
+            Background::new(1, 1, Arc::clone(&writer.maintenance), &writer.budget).unwrap();
+        assert!(background.schedule(&source, 256, 1, 1_048_576).unwrap());
+        assert!(!background.schedule(&source, 256, 1, 1_048_576).unwrap());
+        writer.background = Some(background);
+        writer.config.trades.retention.duration = "1ns".to_owned().try_into().unwrap();
+        writer.apply_retention(4).unwrap();
+        writer.finish_background().unwrap();
+        assert!(writer.catalog.entries.is_empty());
+        assert_eq!(writer.compression_completed, 0);
+        let query = Query {
+            from: 0,
+            to: 10,
+            columns: crate::query::Projection::ALL,
+            limit: 10,
+            max_bytes: 8192,
+            cursor: None,
+        };
+        assert_eq!(snapshot.scan(query).unwrap().rows.len(), 2);
+        drop(source);
+        drop(snapshot);
+        writer.catalog.cleanup().unwrap();
+    }
+    #[test]
+    fn compression_failure_is_visible_without_poisoning_ingestion_or_retrying_forever() {
+        let root = tempfile::tempdir().unwrap();
+        let mut writer = writer(config(root.path()));
+        let id = instrument().uuid;
+        writer.registry.register_instrument(instrument()).unwrap();
+        writer.append(id, &[row(1)], Duration::ZERO, 0).unwrap();
+        writer.seal_all(Duration::ZERO).unwrap();
+        let source = Arc::clone(&writer.catalog.entries[0]);
+        writer
+            .apply_compression(Completed {
+                source,
+                result: Err(StorageError::Io(std::io::Error::from(
+                    std::io::ErrorKind::StorageFull,
+                ))),
+            })
+            .unwrap();
+        assert!(writer.failure.is_none());
+        assert!(writer.stats().maintenance_error.is_some());
+        assert_eq!(
+            writer.inspect(id, 0, 10).unwrap().items[0].compression_state,
+            "failed"
+        );
+        writer.append(id, &[row(2)], Duration::ZERO, 0).unwrap();
+    }
+    #[test]
+    fn impossible_codec_configuration_is_rejected_before_root_creation() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("not-created");
+        let mut config = config(&path);
+        config.trades.compression.enabled = true;
+        assert!(StorageEngine::open(config.clone()).is_err());
+        assert!(!path.exists());
+        config.storage.maintenance_memory_reserve_mb = 8;
+        config.storage.memory_budget_mb = 24;
+        config.storage.max_open_files = 17;
+        assert!(StorageEngine::open(config).is_err());
+        assert!(!path.exists());
+    }
+    #[test]
+    fn restart_after_retirement_publication_before_catalog_removal_never_resurrects_files() {
+        let root = tempfile::tempdir().unwrap();
+        let config = config(root.path());
+        let mut writer = writer(config.clone());
+        let id = instrument().uuid;
+        writer.registry.register_instrument(instrument()).unwrap();
+        writer.append(id, &[row(1)], Duration::ZERO, 0).unwrap();
+        writer.seal_all(Duration::ZERO).unwrap();
+        let directory = writer.catalog.entries[0].directory.clone();
+        let segment = directory.parent().unwrap().to_path_buf();
+        let evidence = segment.join("gen_000003.tmp");
+        fs::create_dir(&evidence).unwrap();
+        fs::write(evidence.join("evidence"), b"unpublished").unwrap();
+        assert!(
+            retention::retire(&segment, &mut |boundary| if boundary
+                == retention::Boundary::AfterMarker
+            {
+                Err(StorageError::Unavailable)
+            } else {
+                Ok(())
+            })
+            .is_err()
+        );
+        assert!(directory.exists());
+        assert_eq!(writer.catalog.entries.len(), 1);
+        drop(writer);
+        let engine = StorageEngine::open(config).unwrap();
+        assert!(engine.list_segments(id, 0, 10).unwrap().items.is_empty());
+        assert!(!directory.exists());
+        assert!(evidence.exists());
+        assert!(retention::is_retired(&segment).unwrap());
+        engine.shutdown().unwrap();
+    }
+    use proptest::prelude::*;
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(16))]
+        #[test]
+        fn compressed_queries_equal_raw_reference_with_randomized_trades(times in prop::collection::vec(0i64..20,1..20), price in any::<i64>(), quantity in 1i64..=i64::MAX, suffix in "[a-z]{1,20}") {
+            let root=tempfile::tempdir().unwrap();let mut config=config(root.path());config.trades.buffer.max_rows=32;config.trades.segment.max_rows=100;
+            let mut writer=writer(config);let id=instrument().uuid;writer.registry.register_instrument(instrument()).unwrap();
+            let rows=times.iter().enumerate().map(|(i,ts)|Trade::new(Timestamp(*ts),Timestamp(i as i64),FixedPoint(price),FixedPoint(quantity),TradeSide::Unknown,format!("ą-{suffix}-{i}"),256).unwrap()).collect::<Vec<_>>();
+            writer.append(id,&rows,Duration::ZERO,0).unwrap();writer.seal_all(Duration::ZERO).unwrap();
+            let query=Query{from:0,to:20,columns:crate::query::Projection::ALL,limit:32,max_bytes:65536,cursor:None};
+            let old=writer.capture(id,0,20).unwrap();let expected=old.scan(query.clone()).unwrap();
+            writer.maintenance=MemoryBudget::new(16*1_048_576);let mut background=Background::new(1,1,Arc::clone(&writer.maintenance),&writer.budget).unwrap();
+            prop_assert!(background.schedule(&writer.catalog.entries[0],256,1,1_048_576).unwrap());writer.background=Some(background);writer.finish_background().unwrap();
+            prop_assert_eq!(writer.compression_completed,1);
+            let compressed_snapshot=writer.capture(id,0,20).unwrap();
+            let current=compressed_snapshot.scan(query.clone()).unwrap();prop_assert_eq!(&current.rows,&expected.rows);
+            let mut first=query.clone();first.limit=1;let page=old.scan(first.clone()).unwrap();
+            if let Some(cursor)=page.next_cursor {first.cursor=Some(cursor);prop_assert!(matches!(compressed_snapshot.scan(first.clone()),Err(StorageError::CursorStale)));prop_assert!(old.scan(first).is_ok());}
+            writer.config.trades.retention.duration="1ns".to_owned().try_into().unwrap();writer.apply_retention(21).unwrap();prop_assert!(writer.catalog.entries.is_empty());
+            prop_assert_eq!(&compressed_snapshot.scan(query.clone()).unwrap().rows,&expected.rows);prop_assert_eq!(&old.scan(query).unwrap().rows,&expected.rows);
+        }
     }
 }

@@ -11,7 +11,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicU8, AtomicU64, Ordering},
     },
 };
 
@@ -28,6 +28,7 @@ pub(crate) struct Generation {
     pub(crate) metadata: SegmentMetadata,
     pub(crate) owner: Arc<File>,
     pub(crate) pin: Arc<()>,
+    pub(crate) compression_status: AtomicU8,
     _memory: Reservation,
 }
 impl Generation {
@@ -73,6 +74,7 @@ impl Generation {
             metadata,
             owner,
             pin: Arc::new(()),
+            compression_status: AtomicU8::new(0),
             _memory: memory,
         }))
     }
@@ -196,6 +198,15 @@ impl Catalog {
         }
         Ok(())
     }
+    pub(crate) fn retire_segment(&mut self, index: usize) -> Result<()> {
+        self.retired
+            .try_reserve_exact(1)
+            .map_err(|_| StorageError::Allocation)?;
+        let generation = self.entries.swap_remove(index);
+        let id = generation.instrument;
+        self.retired.push(generation);
+        self.advance(id)
+    }
     pub(crate) fn cleanup(&mut self) -> Result<()> {
         let mut index = 0;
         while index < self.retired.len() {
@@ -235,6 +246,7 @@ pub struct SegmentInfo {
     pub id: String,
     pub metadata: SegmentMetadata,
     pub buffered_rows: u64,
+    pub compression_state: String,
 }
 pub struct CatalogPage {
     pub instrument_id: InstrumentId,

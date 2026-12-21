@@ -151,10 +151,14 @@ pub(crate) fn seal_with(
             .ok_or(StorageError::Overflow)?,
     )?;
     recovery::validate_prefix(source, metadata, max_id)?;
-    // There is one maintenance owner in M4, so this reservation cannot be
-    // overbooked by another engine task. External disk use still produces I/O
-    // errors and must never be treated as an atomic filesystem reservation.
+    // Shared owner/codec disk plans cannot overbook each other. External disk
+    // consumption still produces I/O errors; this is not physical allocation.
     reserve_disk(
+        fs2::available_space(source)?,
+        disk_plan(metadata, rows)?,
+        headroom,
+    )?;
+    let _disk = maintenance.reserve_disk(
         fs2::available_space(source)?,
         disk_plan(metadata, rows)?,
         headroom,

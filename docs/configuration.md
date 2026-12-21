@@ -198,9 +198,8 @@ handles and maintenance scratch of 2 MiB + 2 * max_trade_id_bytes. Invalid
 combinations fail before opening the data root. See
 [M3 memory, scheduling and failure behavior](m3-write-engine.md).
 
-Flush/rotation/shutdown settings execute in M3. Compression and retention
-execution remain M5 work; M4 synchronizes immutable generation publication; parsing those settings does not imply
-that their workers exist. A changed block_rows applies to newly created
+Flush/rotation/shutdown settings execute starting in M3. M4 synchronizes immutable
+generation publication; compression and retention execute starting in M5. A changed block_rows applies to newly created
 segments; a recovered active generation retains its recorded block_rows.
 
 ## 12. M4 embedded queries and sealing
@@ -212,3 +211,20 @@ Sort workspace admission and disk preflight precede external sorting.
 `open_with_disk_headroom` accepts `maintenance.min_free_disk_mb`; plain `open`
 uses 128 MiB. The server will compose these settings in M6. See
 [M4 behavior and limitations](m4-query-engine.md).
+
+## 13. M5 embedded maintenance
+
+Compression and retention now execute in the library. Compose the full parsed
+maintenance section with `StorageEngine::open_with_maintenance`. Existing `open`
+uses MaintenanceConfig defaults; `open_with_disk_headroom` overrides only headroom.
+Positive worker/queue/timer limits, supported codec/level, codec memory feasibility
+and file-handle capacity are validated before use. Scheduling may use fewer than
+all configured workers to preserve sealing progress. See [M5 resource formulas,
+codec caps, shutdown and failure policy](m5-maintenance.md).
+
+Retention uses wall time, rejects an expired batch before accepting any row, and
+retires only fully expired segments including their buffers. Exactly-cutoff rows
+are allowed. **Enabling retention or shortening duration may permanently delete
+historical files on the next open.** Tombstones preserve identity after cleanup.
+Compression delay/check, retention check and periodic cleanup intervals now apply.
+Explicit flush/shutdown and retirement also attempt safe cleanup.

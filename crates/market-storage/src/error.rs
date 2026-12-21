@@ -29,6 +29,8 @@ pub enum StorageError {
     Limit(&'static str),
     #[error("storage arithmetic overflow")]
     Overflow,
+    #[error("trade is older than the retention cutoff")]
+    OutsideRetention,
     #[error("invalid query cursor")]
     InvalidCursor,
     #[error("query visibility revision changed; restart pagination")]

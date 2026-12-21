@@ -123,6 +123,16 @@ pub struct MaintenanceConfig {
     pub cleanup_interval: DurationNs,
 }
 
+impl Default for MaintenanceConfig {
+    fn default() -> Self {
+        Self {
+            max_pending_tasks: 64,
+            min_free_disk_mb: 128,
+            cleanup_interval: DurationNs(300_000_000_000),
+        }
+    }
+}
+
 /// Check MiB conversion before use in resource accounting.
 pub fn mib_bytes(value: u64) -> Result<u64, ConfigError> {
     value

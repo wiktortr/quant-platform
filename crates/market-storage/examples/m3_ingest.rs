@@ -24,7 +24,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .to_str()
         .ok_or("non-UTF-8 example directory")?
         .into();
-    config.trades.retention.enabled = false; // Retention execution belongs to M5.
+    config.trades.retention.enabled = false; // Synthetic historical timestamps are intentional.
     let instrument = InstrumentMetadata {
         uuid: "019b2a1c-7f10-7000-8000-123456789abc".parse()?,
         price_scale: Scale::new(8)?,

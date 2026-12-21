@@ -215,7 +215,12 @@ For sealed generations:
 Every persisted byte length must refer to the committed prefix.
 For active files, physical appends may temporarily extend past it.
 
-Specify metadata checksum coverage for sealed indexes.
+`index_checksums.time` and `index_checksums.integrity` contain IEEE CRC-32
+of each complete committed index prefix. Compressed metadata additionally records
+`compression_level` (1–22), a `compression` index descriptor, and
+`index_checksums.compression` covering the complete compression.idx file.
+These optional metadata fields remain absent for older active raw generations;
+startup validates their prefix before using reconstructed checksums.
 Verify TOML fields, invariants and allowed file sizes before use.
 
 ## 8. Time index
@@ -457,6 +462,13 @@ Publish deletion persistently, e.g. via rename to a reserved retired
 directory name on the same filesystem, with directory synchronization.
 
 The recovery scanner must not restore retired directories as live data.
+
+M5 uses a synchronized atomically renamed `RETIRED` marker inside the unchanged
+segment path, containing exactly `MDSE retired segment v1\n` (a final newline).
+Recovery recognizes it before CURRENT and never restores that segment. The marker
+and logical directory remain after generation cleanup to prevent sequence reuse.
+This preserves old reader paths; it is the persistent retirement authority.
+Malformed markers are corruption. See [M5 behavior](m5-maintenance.md).
 
 Physical cleanup follows when all pinned readers have released it.
 
