@@ -4,10 +4,10 @@ Complete milestones sequentially.
 Each milestone requires tests, documentation and an implementation
 report before proceeding.
 
-Implementation status: M1, M2, M3, M4 and M5 completed locally; see [M1 report](milestones/m1.md),
+Implementation status: M1, M2, M3, M4, M5 and M6 completed locally; see [M1 report](milestones/m1.md),
 [M2 report](milestones/m2.md), [M3 report](milestones/m3.md) and
-[M4 report](milestones/m4.md) and [M5 report](milestones/m5.md).
-M6 and later milestones remain unimplemented.
+[M4 report](milestones/m4.md), [M5 report](milestones/m5.md) and
+[M6 report](milestones/m6.md). M7 and M8 remain unimplemented.
 
 ## M1 — Workspace and domain foundation
 

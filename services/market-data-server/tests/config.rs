@@ -142,32 +142,12 @@ fn cli_path_beats_environment_and_missing_files_fail() {
 }
 
 #[test]
-fn bootstrap_binary_reports_validation_only() {
+fn server_binary_help_and_invalid_arguments_are_bounded() {
     let binary = env!("CARGO_BIN_EXE_market-data-server");
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let output = isolated_command(binary)
-        .current_dir(&root)
-        .output()
-        .unwrap();
+    let output = isolated_command(binary).arg("--help").output().unwrap();
     assert!(output.status.success());
-    assert!(String::from_utf8_lossy(&output.stdout).contains("no listener"));
-    assert!(
-        isolated_command(binary)
-            .arg("--help")
-            .output()
-            .unwrap()
-            .status
-            .success()
-    );
-    assert!(
-        isolated_command(binary)
-            .current_dir(&root)
-            .args(["--config", "configs/default.toml"])
-            .output()
-            .unwrap()
-            .status
-            .success()
-    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("REST server"));
     let output = isolated_command(binary)
         .current_dir(&root)
         .env("MARKET__SERVER__PORT", "bad-test-secret")

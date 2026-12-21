@@ -9,6 +9,7 @@ pub mod engine;
 mod error;
 mod filesystem;
 mod index;
+pub mod inspection;
 mod maintenance;
 #[allow(unsafe_code)]
 mod mapped;

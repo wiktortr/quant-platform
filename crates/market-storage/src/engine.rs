@@ -169,6 +169,8 @@ enum Command {
     Seal(InstrumentId, SyncSender<Result<()>>),
     Capture(InstrumentId, i64, i64, SyncSender<Result<TradeSnapshot>>),
     Inspect(InstrumentId, usize, usize, SyncSender<Result<CatalogPage>>),
+    Overview(SyncSender<Result<crate::inspection::InspectionSnapshot>>),
+    FlushScope(InstrumentId, SyncSender<Result<()>>),
 }
 struct Envelope {
     command: Command,
@@ -326,6 +328,7 @@ impl StorageEngine {
             last_compression: None,
             last_retention: None,
             last_cleanup: None,
+            disk_info: crate::inspection::DiskInfo::default(),
             compression_completed: 0,
             maintenance_error: None,
             slots,
@@ -337,6 +340,8 @@ impl StorageEngine {
             _workspace: workspace,
         };
         writer.resume_sealing(unix_now()?)?;
+        writer.disk_info =
+            crate::inspection::sample_disk(std::path::Path::new(&writer.config.storage.data_dir))?;
         writer.maintain(Duration::ZERO, unix_now()?)?;
         let (sender, receiver) = mpsc::sync_channel(config.queue_capacity);
         let worker = thread::Builder::new()
@@ -439,6 +444,18 @@ impl StorageEngine {
     pub fn flush(&self) -> Result<()> {
         self.submit(Command::Flush)
     }
+    pub fn inspection_snapshot(&self) -> Result<crate::inspection::InspectionSnapshot> {
+        self.submit(Command::Overview)
+    }
+    pub fn flush_instrument(&self, id: InstrumentId) -> Result<()> {
+        self.submit(|reply| Command::FlushScope(id, reply))
+    }
+    /// Charge transport-independent caller work to the same foreground pool.
+    pub fn reserve_memory(&self, bytes: usize) -> Result<crate::inspection::MemoryLease> {
+        Ok(crate::inspection::MemoryLease {
+            _reservation: self.budget.reserve(bytes)?,
+        })
+    }
     pub fn stats(&self) -> Result<EngineStats> {
         self.submit(Command::Stats)
     }
@@ -524,6 +541,7 @@ struct Writer {
     last_compression: Option<Duration>,
     last_retention: Option<Duration>,
     last_cleanup: Option<Duration>,
+    disk_info: crate::inspection::DiskInfo,
     compression_completed: u64,
     maintenance_error: Option<String>,
     slots: Vec<Slot>,
@@ -803,6 +821,16 @@ impl Writer {
     ) -> Result<usize> {
         self.ensure_available()?;
         self.registry.instrument_metadata(id)?;
+        if self
+            .catalog
+            .entries
+            .iter()
+            .any(|g| g.instrument == id && g.corrupted.load(std::sync::atomic::Ordering::Acquire))
+        {
+            return Err(StorageError::Corrupt(
+                "instrument has unavailable generations",
+            ));
+        }
         if self.config.trades.retention.enabled {
             let cutoff = retention::cutoff(unix, self.config.trades.retention.duration.get())?;
             if rows.iter().any(|row| row.exchange_ts().0 < cutoff) {
@@ -896,6 +924,12 @@ impl Writer {
         }) {
             self.catalog.cleanup()?;
             self.last_cleanup = Some(now);
+            match crate::inspection::sample_disk(std::path::Path::new(
+                &self.config.storage.data_dir,
+            )) {
+                Ok(disk) => self.disk_info = disk,
+                Err(error) => self.maintenance_error = Some(error.to_string()),
+            }
         }
         self.maintain(now, unix_now()?)?;
         let mut index = 0;
@@ -1220,6 +1254,102 @@ impl Writer {
             _memory: memory,
         })
     }
+    fn overview(&self) -> Result<crate::inspection::InspectionSnapshot> {
+        self.ensure_available()?;
+        let count = self.catalog.all_instruments().count();
+        let memory = self.budget.reserve(
+            self.catalog
+                .entries
+                .len()
+                .checked_mul(24_576)
+                .and_then(|n| count.checked_mul(1024).and_then(|i| n.checked_add(i)))
+                .and_then(|n| {
+                    self.catalog
+                        .retired_count()
+                        .checked_mul(64)
+                        .and_then(|r| n.checked_add(r))
+                })
+                .and_then(|n| n.checked_add(4096))
+                .ok_or(StorageError::Overflow)?,
+        )?;
+        let mut instruments = Vec::new();
+        instruments
+            .try_reserve_exact(count)
+            .map_err(|_| StorageError::Allocation)?;
+        instruments.extend(self.catalog.all_instruments());
+        let mut segments = Vec::new();
+        segments
+            .try_reserve_exact(self.catalog.entries.len())
+            .map_err(|_| StorageError::Allocation)?;
+        for g in &self.catalog.entries {
+            let slot = self
+                .slots
+                .iter()
+                .find(|s| s.instrument == g.instrument && s.segment.directory == g.directory);
+            let buffered_rows = slot.map_or(0, |s| s.buffer.len() as u64);
+            let buffered_bytes = slot.map_or(Ok(0), |s| s.buffer.logical_bytes())?;
+            let min = g
+                .metadata
+                .min_exchange_ts
+                .into_iter()
+                .chain(slot.and_then(|s| s.buffer.exchange_ts.iter().copied().min()))
+                .min();
+            let max = g
+                .metadata
+                .max_exchange_ts
+                .into_iter()
+                .chain(slot.and_then(|s| s.buffer.exchange_ts.iter().copied().max()))
+                .max();
+            let (retired_count, retired_bytes) = self.catalog.retired_stats(g.instrument, g.key)?;
+            segments.push(crate::inspection::InspectionSegment {
+                instrument: g.instrument,
+                partition: g.partition.clone(),
+                sequence: g.key.sequence,
+                metadata: g.metadata.clone(),
+                buffered_rows,
+                buffered_bytes,
+                min,
+                max,
+                corrupted: g.corrupted.load(std::sync::atomic::Ordering::Acquire),
+                retired_count,
+                retired_bytes,
+                compression_state: if g.metadata.codec == "zstd" {
+                    "compressed"
+                } else {
+                    match g
+                        .compression_status
+                        .load(std::sync::atomic::Ordering::Acquire)
+                    {
+                        1 => "queued",
+                        2 => "compressing",
+                        3 => "failed",
+                        _ => "uncompressed",
+                    }
+                }
+                .into(),
+            });
+        }
+        instruments.sort_unstable_by_key(|(m, _)| m.uuid.to_string());
+        segments.sort_unstable_by_key(|g| {
+            (g.instrument.to_string(), g.partition.start().0, g.sequence)
+        });
+        let mut retired = Vec::new();
+        retired
+            .try_reserve_exact(self.catalog.retired_count())
+            .map_err(|_| StorageError::Allocation)?;
+        for entry in self.catalog.retired_entries() {
+            retired.push(entry?);
+        }
+        Ok(crate::inspection::InspectionSnapshot {
+            revision: self.catalog.global_revision(),
+            instruments,
+            segments,
+            stats: self.stats(),
+            retired,
+            disk: self.disk_info.clone(),
+            _memory: memory,
+        })
+    }
     fn stats(&self) -> EngineStats {
         EngineStats {
             active_buffers: self.slots.len(),
@@ -1294,6 +1424,28 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
                 Command::Flush(reply) => {
                     let result = writer.flush_all(origin.elapsed());
                     if let Err(ref error) = result {
+                        writer.fail(error);
+                    }
+                    let _ = reply.send(result);
+                }
+                Command::Overview(reply) => {
+                    let _ = reply.send(writer.overview());
+                }
+                Command::FlushScope(id, reply) => {
+                    let result = writer
+                        .ensure_available()
+                        .and_then(|()| writer.catalog.metadata(id).map(|_| ()))
+                        .and_then(|()| {
+                            for index in 0..writer.slots.len() {
+                                if writer.slots[index].instrument == id {
+                                    writer.flush_slot(index, origin.elapsed())?;
+                                }
+                            }
+                            writer.catalog.cleanup()
+                        });
+                    if let Err(ref error) = result
+                        && !matches!(error, StorageError::UnknownInstrument(_))
+                    {
                         writer.fail(error);
                     }
                     let _ = reply.send(result);
@@ -1408,6 +1560,7 @@ mod tests {
             last_compression: None,
             last_retention: None,
             last_cleanup: None,
+            disk_info: crate::inspection::DiskInfo::default(),
             compression_completed: 0,
             maintenance_error: None,
             slots,
@@ -1896,6 +2049,46 @@ mod tests {
         assert!(evidence.exists());
         assert!(retention::is_retired(&segment).unwrap());
         engine.shutdown().unwrap();
+    }
+
+    #[test]
+    fn inspection_snapshot_includes_ram_extrema_and_scoped_flush_leaves_other_instruments_buffered()
+    {
+        let root = tempfile::tempdir().unwrap();
+        let engine = StorageEngine::open(config(root.path())).unwrap();
+        let first = instrument();
+        let second = market_types::InstrumentMetadata {
+            uuid: "019b2a1c-7f10-7000-8000-123456789abd".parse().unwrap(),
+            ..first
+        };
+        engine.register_instrument(first).unwrap();
+        engine.register_instrument(second).unwrap();
+        engine.append_trades(first.uuid, &[row(0)]).unwrap();
+        engine.append_trades(second.uuid, &[row(1)]).unwrap();
+        engine.flush_instrument(first.uuid).unwrap();
+        let view = engine.inspection_snapshot().unwrap();
+        assert_eq!(view.instruments.len(), 2);
+        let a = view
+            .segments
+            .iter()
+            .find(|g| g.instrument == first.uuid)
+            .unwrap();
+        let b = view
+            .segments
+            .iter()
+            .find(|g| g.instrument == second.uuid)
+            .unwrap();
+        assert_eq!(
+            (a.metadata.committed_rows, a.buffered_rows, a.min, a.max),
+            (1, 0, Some(0), Some(0))
+        );
+        assert_eq!(
+            (b.metadata.committed_rows, b.buffered_rows, b.min, b.max),
+            (0, 1, Some(1), Some(1))
+        );
+        assert!(engine.reserve_memory(usize::MAX).is_err());
+        engine.shutdown().unwrap();
+        assert_eq!(view.segments.len(), 2);
     }
     use proptest::prelude::*;
     proptest! {

@@ -210,7 +210,7 @@ Open `target/coverage/unit/html/index.html` or `target/coverage/full/html/index.
 JSON, raw/filtered LCOV and missing-line reports are saved alongside the HTML
 directories. Test modules must remain the final item in the source file; the
 runner rejects code following a test module to avoid excluding production code.
-The [current M5 coverage report](reports/coverage-m5-2026-12-21.md) contains the
+The [current M6 coverage report](reports/coverage-m6-2026-12-21.md) contains the
 actual results, scope, platform differences and remaining gaps. The current
 report measures unique production lines, without function/region/branch totals.
 
@@ -253,3 +253,18 @@ projection, pagination, compressed restart, corruption of an unselected column,
 startup retention/no resurrection, whole-batch expired-write rejection and
 shutdown with maintenance. Run the disposable `m5_maintenance` example for a
 correctness smoke check. See [M5 report](milestones/m5.md) for measured results.
+
+## 15. M6 verification
+
+Inline units live in the changed source files: wire/client DTO and request/response
+checks, HTTP route/auth/error/cursor tests, bounded admission/timeouts, corruption
+readiness, inspection/RAM extrema and scoped flush, and runtime root release.
+Client unit tests use scripted local HTTP peers; full API integration tests use
+real TCP with the external client, including compressed/RAM reads, retention,
+redirect/oversize rejection, metrics, OpenAPI and graceful restart.
+
+Run `python3 scripts/m6_smoke.py` after building the workspace for a disposable
+real-CLI/SIGTERM check. [M6 runtime documentation](m6-rest.md) includes the optional
+OpenAPI 3.1 validator setup used for actual response-schema checks. Both unit-only
+and complete coverage now require localhost socket permission. Hosted CI discovers
+these tests; Docker validation remains M8. See the [M6 report](milestones/m6.md).

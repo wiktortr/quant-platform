@@ -1,4 +1,6 @@
-//! Client-side registration preparation. Network operations are implemented in M6.
+//! Bounded REST client and domain validation.
+mod http;
+pub use http::*;
 use market_protocol::RegisterInstrument;
 use market_types::{DomainError, InstrumentMetadata};
 

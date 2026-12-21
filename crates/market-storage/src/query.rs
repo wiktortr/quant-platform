@@ -287,6 +287,25 @@ impl TradeSnapshot {
         ))
     }
     pub fn scan(&self, query: Query) -> Result<QueryPage> {
+        if self
+            .generations
+            .iter()
+            .any(|g| g.corrupted.load(std::sync::atomic::Ordering::Acquire))
+        {
+            return Err(StorageError::Corrupt(
+                "query intersects unavailable generation",
+            ));
+        }
+        let result = self.scan_inner(query);
+        if matches!(result, Err(StorageError::Corrupt(_))) {
+            for g in &self.generations {
+                g.corrupted
+                    .store(true, std::sync::atomic::Ordering::Release);
+            }
+        }
+        result
+    }
+    fn scan_inner(&self, query: Query) -> Result<QueryPage> {
         query.validate()?;
         if query.from != self.from || query.to != self.to {
             return Err(StorageError::Invalid("query differs from snapshot range"));

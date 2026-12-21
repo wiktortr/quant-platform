@@ -10,3 +10,8 @@ workspace = true
 [dependencies]
 market-types.workspace = true
 market-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+reqwest.workspace = true
+tokio.workspace = true

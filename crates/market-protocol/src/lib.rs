@@ -1,6 +1,8 @@
-//! Initial v1 transport-neutral registration contract (REST arrives in M6).
+//! Version-one transport-neutral contracts.
+pub mod wire;
 use market_types::{DomainError, InstrumentMetadata};
 use serde::{Deserialize, Serialize};
+pub use wire::*;
 
 pub const API_VERSION: &str = "v1";
 

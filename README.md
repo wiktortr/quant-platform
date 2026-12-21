@@ -1,9 +1,10 @@
 # Market Data Storage Engine
 
 Technical specification v2.0.
-Status: M5 — background Zstd compression and persistent whole-segment retention implemented.
-See [M5 implementation report](docs/milestones/m5.md),
-[maintenance behavior](docs/m5-maintenance.md) and [coverage](docs/reports/coverage-m5-2026-12-21.md).
+Status: M6 — bounded REST server, storage inspection, external client and OpenAPI implemented.
+See [M6 implementation report](docs/milestones/m6.md),
+[REST behavior](docs/m6-rest.md), [OpenAPI](docs/openapi.json) and
+[coverage](docs/reports/coverage-m6-2026-12-21.md).
 
 ## Purpose
 
@@ -52,10 +53,11 @@ cargo build --workspace --release --locked
 cargo run -p market-data-server -- --config configs/default.toml
 ```
 
-The current server binary validates configuration and exits successfully. It does
-not open a listener, create a data directory or accept trades.
-Invalid configuration exits with a nonzero status and a generic message
-to avoid exposing configuration values or credentials.
+The server opens the storage engine and serves REST until Ctrl-C/SIGTERM, then
+drains accepted work and shuts down. Startup/shutdown failures exit nonzero with
+generic messages. Set `MARKET_API_TOKEN` to protect API, inspection and metrics;
+health endpoints expose public generic status. Non-loopback policy is validated.
+See [runtime bounds, auth and shutdown](docs/m6-rest.md).
 
 Configuration selection: `--config PATH`, then `MARKET_CONFIG_PATH`,
 then `configs/default.toml`. The selected file must exist. Its values
@@ -78,9 +80,9 @@ The binary does not load .env files automatically.
   and basic segment metadata.
   M3 adds a bounded writer; M4 adds stable sealing, a catalog, projected queries,
   pinned RAM/disk snapshots and read-only mmap. M5 adds background Zstd and retention.
-- `market-protocol`: v1 registration contract and domain conversion.
-- `market-client`: client-side registration validation and request preparation.
-- `market-data-server`: configuration loading, validation and bootstrap CLI.
+- `market-protocol`: v1 registration/trade/error contracts and exact decimal strings.
+- `market-client`: bounded async REST client, typed trade paging and inspection.
+- `market-data-server`: configuration, REST/lifecycle, authentication, health and metrics.
 
 ## Checks
 
@@ -96,7 +98,7 @@ M1 was checked locally on macOS arm64; see the report for actual results.
 
 ## Test coverage
 
-[Measured coverage report](docs/reports/coverage-m5-2026-12-21.md): component unit
+[Measured coverage report](docs/reports/coverage-m6-2026-12-21.md): component unit
 results, complete-suite results, per-file coverage and remaining gaps.
 See [reproduction instructions](docs/testing.md#11-unit-tests-and-coverage).
 
@@ -144,8 +146,19 @@ using disposable files. See [maintenance behavior](docs/m5-maintenance.md).
 Retention is disabled for synthetic historical timestamps. Enabling retention or
 shortening its duration can permanently delete expired segments on open.
 
+## REST smoke test
+
+```sh
+cargo build --workspace
+python3 scripts/m6_smoke.py
+```
+
+This checks a real CLI listener, 23 HTTP responses and SIGTERM using only a
+temporary root and isolated test token. See [M6](docs/m6-rest.md) for client,
+OpenAPI/schema validation and integer/pagination/error semantics. Tests and
+coverage require localhost TCP access.
+
 ## Remaining milestones
 
-REST, the network client and OpenAPI are M6. The server binary remains
-configuration-only. Benchmarks and deployment are scheduled for M7/M8.
-No performance measurements are claimed.
+M7 adds reproducible benchmarks and measured optimization; M8 adds Docker/Compose
+and deployment documentation. No performance measurements are claimed.

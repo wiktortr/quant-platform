@@ -1,4 +1,7 @@
-//! Configuration bootstrap. No REST listener or storage engine is started in M1.
+//! Configuration and bounded REST lifecycle.
+pub mod http;
+mod inspect;
+pub mod runtime;
 use market_storage::{
     ConfigError, DurationNs, MaintenanceConfig, StorageConfig, TradesConfig, mib_bytes,
 };
@@ -149,6 +152,18 @@ impl Config {
     }
 
     pub fn validate(&self, token_present: bool) -> Result<(), BootstrapError> {
+        for value in [
+            self.server.max_request_bytes,
+            self.server.max_response_bytes,
+            self.server.max_batch_rows,
+            self.server.max_query_rows,
+            self.server.max_inspection_items,
+            self.server.max_concurrent_requests,
+            self.server.max_concurrent_queries,
+            self.maintenance.max_pending_tasks,
+        ] {
+            usize::try_from(value).map_err(|_| invalid("resource limit exceeds platform size"))?;
+        }
         let server = &self.server;
         let storage = &self.storage;
         let trades = &self.datasets.trades;

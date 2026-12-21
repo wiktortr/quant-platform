@@ -14,3 +14,21 @@ market-protocol.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
+serde_json.workspace = true
+serde_urlencoded.workspace = true
+axum.workspace = true
+tokio.workspace = true
+tower.workspace = true
+bytes.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+subtle.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+
+[dev-dependencies]
+http-body.workspace = true
+tempfile.workspace = true
+market-client = { path = "../../crates/market-client" }

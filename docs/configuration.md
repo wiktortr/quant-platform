@@ -228,3 +228,17 @@ are allowed. **Enabling retention or shortening duration may permanently delete
 historical files on the next open.** Tombstones preserve identity after cleanup.
 Compression delay/check, retention check and periodic cleanup intervals now apply.
 Explicit flush/shutdown and retirement also attempt safe cleanup.
+
+## 14. M6 REST composition
+
+The binary now starts a listener and composes all validated storage/maintenance
+settings into the engine. MARKET_API_TOKEN is loaded separately as a bounded,
+redacted credential; generic health remains public. Request/query/response limits,
+concurrency, timeout, logging level/format and metrics enablement now execute.
+
+The adapter additionally requires request >=256 bytes and response >=1024 bytes,
+platform-representable limits and sufficient foreground memory for network/thread
+allowances plus one maximum HTTP request. Runtime memory pressure still returns
+429; configured maxima are admission caps. See [exact M6 formulas and shutdown
+limits](m6-rest.md). The default server persists data and blocks until a termination
+signal; `--help` remains a no-I/O usage command. Docker configuration remains M8.

@@ -497,3 +497,20 @@ Keep commands and result semantics independent of HTTP.
 Use versioned contracts that can support future binary encoding.
 
 Do not add ZeroMQ dependencies in MVP.
+
+## 11. M6 implementation
+
+All endpoint inventory operations are implemented. The matching
+[OpenAPI 3.1 document](openapi.json) is served at `/openapi.json` with the same
+configured API authentication. See [M6 transport/resource/error details](m6-rest.md).
+Application validation additionally identifies INVALID_SCALE, INVALID_COLUMNS,
+INVALID_FILTER, INVALID_LIMIT, INVALID_PARTITION, INVALID_SEGMENT, INVALID_REQUEST
+and RESPONSE_TOO_LARGE; unknown routes/methods return structured 404/405 errors.
+Readiness 503 carries generic health status (or the common unavailable error).
+
+Inspection counts/bytes are unsigned decimal strings; generation/version/scale
+values are JSON integers. Details include raw trade-ID offsets as a descriptor.
+Disk capacity/temporary lengths are timestamped periodic global samples, while
+catalog row/size counts come from the request's owned visibility snapshot.
+Cursors are process-bound; restart requires a fresh query. HTTP timeout does not
+cancel an already started storage operation or prove that a write was rejected.

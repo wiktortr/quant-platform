@@ -1,5 +1,8 @@
 # M5 — Compression and retention
 
+Historical M5 baseline: [M6](m6-rest.md) now supplies the REST lifecycle/client
+and catalog-backed inspection.
+
 The embedded engine executes the compression and retention settings in
 `datasets.trades`, with bounded background workers. The server still validates
 configuration and exits; HTTP and the client remain M6.

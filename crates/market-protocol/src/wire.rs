@@ -1,0 +1,254 @@
+//! Version-one JSON-compatible contracts without HTTP or storage dependencies.
+use market_types::{DomainError, FixedPoint, Timestamp, Trade, TradeSide};
+use serde::{Deserialize, Serialize};
+macro_rules! decimal {
+    ($name:ident,$kind:ty) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+        #[serde(try_from = "String", into = "String")]
+        pub struct $name(pub $kind);
+        impl TryFrom<String> for $name {
+            type Error = DomainError;
+            fn try_from(s: String) -> Result<Self, Self::Error> {
+                s.parse::<$kind>()
+                    .map(Self)
+                    .map_err(|_| DomainError::InvalidInteger)
+            }
+        }
+        impl From<$name> for String {
+            fn from(v: $name) -> Self {
+                v.0.to_string()
+            }
+        }
+    };
+}
+decimal!(Decimal, i64);
+decimal!(Counter, u64);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Side {
+    Buy,
+    Sell,
+    Unknown,
+}
+impl From<TradeSide> for Side {
+    fn from(s: TradeSide) -> Self {
+        match s {
+            TradeSide::Buy => Self::Buy,
+            TradeSide::Sell => Self::Sell,
+            TradeSide::Unknown => Self::Unknown,
+        }
+    }
+}
+impl From<Side> for TradeSide {
+    fn from(s: Side) -> Self {
+        match s {
+            Side::Buy => Self::Buy,
+            Side::Sell => Self::Sell,
+            Side::Unknown => Self::Unknown,
+        }
+    }
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TradeRecord {
+    pub exchange_ts: Decimal,
+    pub receive_ts: Decimal,
+    pub price: Decimal,
+    pub quantity: Decimal,
+    pub side: Side,
+    pub trade_id: String,
+}
+impl TradeRecord {
+    pub fn into_trade(self, max_id: usize) -> Result<Trade, DomainError> {
+        Trade::new(
+            Timestamp(self.exchange_ts.0),
+            Timestamp(self.receive_ts.0),
+            FixedPoint(self.price.0),
+            FixedPoint(self.quantity.0),
+            self.side.into(),
+            self.trade_id,
+            max_id,
+        )
+    }
+}
+impl From<&Trade> for TradeRecord {
+    fn from(t: &Trade) -> Self {
+        Self {
+            exchange_ts: Decimal(t.exchange_ts().0),
+            receive_ts: Decimal(t.receive_ts().0),
+            price: Decimal(t.price().0),
+            quantity: Decimal(t.quantity().0),
+            side: t.side().into(),
+            trade_id: t.trade_id().into(),
+        }
+    }
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WriteTrades {
+    pub instrument_id: String,
+    pub trades: Vec<TradeRecord>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WriteResult {
+    pub accepted: usize,
+    pub rejected: usize,
+    pub durability: String,
+}
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectedTrade {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exchange_ts: Option<Decimal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub receive_ts: Option<Decimal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub price: Option<Decimal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quantity: Option<Decimal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub side: Option<Side>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trade_id: Option<String>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TradePage {
+    pub instrument_id: String,
+    pub count: usize,
+    pub columns: Vec<String>,
+    pub trades: Vec<ProjectedTrade>,
+    pub next_cursor: Option<String>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Page<T> {
+    pub items: Vec<T>,
+    pub next_cursor: Option<String>,
+}
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Flush {
+    pub instrument_id: Option<String>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ApiError {
+    pub code: String,
+    pub message: String,
+    pub retryable: bool,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AcceptedRange {
+    pub start: usize,
+    pub end: usize,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ErrorResponse {
+    pub error: ApiError,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rejected: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accepted_ranges: Option<Vec<AcceptedRange>>,
+}
+impl ErrorResponse {
+    pub fn new(code: &str, message: &str, retryable: bool) -> Self {
+        Self {
+            error: ApiError {
+                code: code.into(),
+                message: message.into(),
+                retryable,
+            },
+            accepted: None,
+            rejected: None,
+            accepted_ranges: None,
+        }
+    }
+}
+/// Never allocate or serialize a complete unbounded response before checking size.
+pub fn bounded_json<T: Serialize>(value: &T, limit: usize) -> Result<Vec<u8>, serde_json::Error> {
+    struct Output {
+        bytes: Vec<u8>,
+        limit: usize,
+    }
+    impl std::io::Write for Output {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if self
+                .bytes
+                .len()
+                .checked_add(bytes.len())
+                .is_none_or(|n| n > self.limit)
+            {
+                return Err(std::io::Error::other("JSON byte limit"));
+            }
+            self.bytes
+                .try_reserve(bytes.len())
+                .map_err(|_| std::io::Error::other("JSON allocation"))?;
+            self.bytes.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut output = Output {
+        bytes: Vec::new(),
+        limit,
+    };
+    serde_json::to_writer(&mut output, value)?;
+    Ok(output.bytes)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn decimals_preserve_extremes_and_reject_numeric_json_and_overflow() {
+        for v in [i64::MIN, 0, i64::MAX] {
+            let b = serde_json::to_string(&Decimal(v)).unwrap();
+            assert_eq!(serde_json::from_str::<Decimal>(&b).unwrap().0, v);
+            assert!(b.starts_with('"'));
+        }
+        for s in ["1", "null", "\"9223372036854775808\"", "\"1e3\""] {
+            assert!(serde_json::from_str::<Decimal>(s).is_err());
+        }
+        assert!(serde_json::from_str::<Counter>("\"-1\"").is_err());
+    }
+    #[test]
+    fn records_validate_domains_unknown_fields_and_utf8_bytes() {
+        let t = Trade::new(
+            Timestamp(0),
+            Timestamp(-1),
+            FixedPoint(i64::MIN),
+            FixedPoint(1),
+            TradeSide::Unknown,
+            "ą".into(),
+            2,
+        )
+        .unwrap();
+        let dto = TradeRecord::from(&t);
+        assert_eq!(dto.clone().into_trade(2).unwrap(), t);
+        assert!(dto.clone().into_trade(1).is_err());
+        let mut bad = dto;
+        bad.quantity = Decimal(0);
+        assert!(bad.into_trade(2).is_err());
+        assert!(serde_json::from_str::<Flush>(r#"{"unexpected":1}"#).is_err());
+    }
+    #[test]
+    fn bounded_encoder_checks_escaped_output_and_partial_error_positions() {
+        let value = "\n".repeat(10);
+        let b = bounded_json(&value, 22).unwrap();
+        assert_eq!(b.len(), 22);
+        assert!(bounded_json(&value, 21).is_err());
+        let mut e = ErrorResponse::new("PARTIAL_WRITE", "Storage operation failed", true);
+        e.accepted = Some(2);
+        e.rejected = Some(1);
+        e.accepted_ranges = Some(vec![AcceptedRange { start: 0, end: 2 }]);
+        assert_eq!(
+            serde_json::from_slice::<ErrorResponse>(&bounded_json(&e, 1024).unwrap())
+                .unwrap()
+                .accepted_ranges
+                .unwrap()[0]
+                .end,
+            2
+        );
+    }
+}

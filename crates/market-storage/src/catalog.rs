@@ -11,7 +11,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc,
-        atomic::{AtomicU8, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
     },
 };
 
@@ -29,6 +29,7 @@ pub(crate) struct Generation {
     pub(crate) owner: Arc<File>,
     pub(crate) pin: Arc<()>,
     pub(crate) compression_status: AtomicU8,
+    pub(crate) corrupted: AtomicBool,
     _memory: Reservation,
 }
 impl Generation {
@@ -75,6 +76,7 @@ impl Generation {
             owner,
             pin: Arc::new(()),
             compression_status: AtomicU8::new(0),
+            corrupted: AtomicBool::new(false),
             _memory: memory,
         }))
     }
@@ -89,6 +91,7 @@ pub(crate) struct Catalog {
     retired: Vec<Arc<Generation>>,
     instruments: Vec<InstrumentEntry>,
     budget: Arc<MemoryBudget>,
+    revision: AtomicU64,
 }
 impl Catalog {
     pub(crate) fn load(registry: &Registry, budget: Arc<MemoryBudget>) -> Result<Self> {
@@ -97,6 +100,7 @@ impl Catalog {
             retired: Vec::new(),
             instruments: Vec::new(),
             budget,
+            revision: AtomicU64::new(1),
         };
         for entry in fs::read_dir(registry.layout_path())? {
             let entry = entry?;
@@ -143,6 +147,9 @@ impl Catalog {
         self.instruments
             .try_reserve_exact(1)
             .map_err(|_| StorageError::Allocation)?;
+        self.revision
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
+            .map_err(|_| StorageError::Overflow)?;
         self.instruments.push(InstrumentEntry {
             metadata,
             revision: Arc::new(AtomicU64::new(1)),
@@ -159,6 +166,9 @@ impl Catalog {
         Ok(entry.revision.load(Ordering::Acquire))
     }
     pub(crate) fn advance(&self, id: InstrumentId) -> Result<()> {
+        self.revision
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
+            .map_err(|_| StorageError::Overflow)?;
         let entry = self
             .instruments
             .iter()
@@ -183,6 +193,10 @@ impl Catalog {
                 self.retired.push(Arc::clone(&self.entries[index]));
             }
             if self.entries[index].directory == generation.directory {
+                generation.corrupted.store(
+                    self.entries[index].corrupted.load(Ordering::Acquire),
+                    Ordering::Release,
+                );
                 Arc::get_mut(&mut generation)
                     .ok_or(StorageError::Invalid(
                         "publication generation already shared",
@@ -234,6 +248,32 @@ impl Catalog {
             .find(|e| e.metadata.uuid == id)
             .map(|e| e.metadata)
             .ok_or(StorageError::UnknownInstrument(id))
+    }
+    pub(crate) fn all_instruments(&self) -> impl Iterator<Item = (InstrumentMetadata, u64)> + '_ {
+        self.instruments
+            .iter()
+            .map(|e| (e.metadata, e.revision.load(Ordering::Acquire)))
+    }
+    pub(crate) fn global_revision(&self) -> u64 {
+        self.revision.load(Ordering::Acquire)
+    }
+    pub(crate) fn retired_stats(&self, id: InstrumentId, key: SegmentKey) -> Result<(u64, u64)> {
+        self.retired
+            .iter()
+            .filter(|g| g.instrument == id && g.key == key)
+            .try_fold((0u64, 0u64), |(count, bytes), g| {
+                Ok((
+                    count.checked_add(1).ok_or(StorageError::Overflow)?,
+                    bytes
+                        .checked_add(g.metadata.physical_bytes()?)
+                        .ok_or(StorageError::Overflow)?,
+                ))
+            })
+    }
+    pub(crate) fn retired_entries(&self) -> impl Iterator<Item = Result<(InstrumentId, u64)>> + '_ {
+        self.retired
+            .iter()
+            .map(|g| Ok((g.instrument, g.metadata.physical_bytes()?)))
     }
     pub(crate) fn retired_count(&self) -> usize {
         self.retired.len()
