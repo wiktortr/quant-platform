@@ -1,0 +1,16 @@
+# Local development; inherits bounded defaults. No credentials in this file.
+[server]
+host = "127.0.0.1"
+port = 8080
+
+[storage]
+data_dir = "./data/development"
+sync_on_flush = false
+shutdown_timeout = "30s"
+
+[datasets.trades.retention]
+enabled = false
+
+[logging]
+level = "debug"
+format = "text"

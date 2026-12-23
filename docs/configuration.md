@@ -128,7 +128,7 @@ synchronizes and which failures can still lose accepted data.
 
 ## 9. Docker
 
-The implementation must provide:
+The M8 implementation provides:
 
     infrastructure/docker/market-data-server/Dockerfile
     infrastructure/compose/compose.yaml
@@ -151,7 +151,7 @@ Supply authentication or explicitly configure an isolated trusted network.
 
 Do not add PostgreSQL, Redis, Kafka or ZeroMQ services.
 
-Expected launch command after implementation:
+Launch from the repository root after setting MARKET_API_TOKEN:
 
     docker compose -f infrastructure/compose/compose.yaml up --build
 
@@ -241,4 +241,24 @@ platform-representable limits and sufficient foreground memory for network/threa
 allowances plus one maximum HTTP request. Runtime memory pressure still returns
 429; configured maxima are admission caps. See [exact M6 formulas and shutdown
 limits](m6-rest.md). The default server persists data and blocks until a termination
-signal; `--help` remains a no-I/O usage command. Docker configuration remains M8.
+signal; `--help` remains a no-I/O usage command. Docker configuration is implemented in M8; see [deployment guide](deployment.md).
+
+## 15. M8 deployment examples
+
+`configs/development.toml` binds loopback, uses ./data/development, text/debug logs,
+unsynchronized flush and disabled retention for historical fixtures.
+`configs/production.toml` binds 0.0.0.0:8080, requires MARKET_API_TOKEN, stores under
+/var/lib/mdse, enables synchronized flush/seal and 30-day retention, and uses JSON
+logs. They are partial overlays over unchanged built-in defaults, with inline unit
+checks for policy/validation and environment precedence. Review deletion behavior
+before attaching existing historical data; neither config changes buffered-write
+acknowledgment durability or the persisted partition layout.
+
+Compose mounts production read-only at /etc/mdse/production.toml and sets
+MARKET_CONFIG_PATH. Explicit CLI --config still takes precedence; declared MARKET__
+overrides still win over TOML. MDSE_HTTP_PORT changes the localhost host port only;
+MDSE_IMAGE selects the local runtime image. Configuration changes require restart.
+The image/Compose health check assumes container port 8080; change health and port
+mapping together if overriding the listener. RAM/CPU/PID/FD/stop/log limits are
+container examples, distinct from engine managed budgets. See [deployment and
+verified smoke commands](deployment.md).

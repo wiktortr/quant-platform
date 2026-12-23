@@ -210,7 +210,7 @@ Open `target/coverage/unit/html/index.html` or `target/coverage/full/html/index.
 JSON, raw/filtered LCOV and missing-line reports are saved alongside the HTML
 directories. Test modules must remain the final item in the source file; the
 runner rejects code following a test module to avoid excluding production code.
-The [current M7 coverage report](reports/coverage-m7-2026-12-21.md) contains the
+The [current M8 coverage report](reports/coverage-m8-2026-12-23.md) contains the
 actual results, scope, platform differences and remaining gaps. The current
 report measures unique production lines, without function/region/branch totals.
 
@@ -284,3 +284,23 @@ The [measured 23-case campaign](../benchmarks/results/2026-12-21/report.md) is s
 from instrumentation and validates every returned field, rather than inflating
 coverage with performance runs. Reproduction, options, boundaries and unmeasured
 cases are in [benchmarks/README.md](../benchmarks/README.md). See the [M7 report](milestones/m7.md).
+
+## 17. M8 verification
+
+Inline units at the end of server src/lib.rs validate the development/production
+examples, non-loopback token requirement, synchronized flush/seal, unchanged daily
+partitioning, retention selection, no token in debug configuration and environment
+path/port precedence. Production runtime behavior is unchanged.
+
+`python3 scripts/m8_smoke.py --image mdse:local` verifies an already built image
+with the real Compose file in a uniquely named disposable project. It checks
+non-root PID 1, health/authentication, read-only root/config, dropped capabilities,
+localhost publishing, i64/UTF-8 values, OpenAPI, manual flush, zero-exit SIGTERM and
+exact metadata/rows after forced container replacement. Cleanup removes only the
+generated project's containers/network/volume. The [M8 report](milestones/m8.md)
+records actual results/platform; no power-loss/remote TLS claim follows from it.
+
+CI now builds the Docker image and executes the deployment smoke in addition to
+Rust gates and benchmark correctness smoke. Separate unit/full LLVM coverage uses
+clean profiles and excludes inline test modules as before. Docker smoke is outside
+LLVM instrumentation. See the [M8 coverage report](reports/coverage-m8-2026-12-23.md).

@@ -325,3 +325,50 @@ fn merge(base: &mut toml::Value, overlay: toml::Value) {
         (base, overlay) => *base = overlay,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deployment_example_requires_token_and_preserves_safe_listener_policy() {
+        let text = include_str!("../../../configs/production.toml");
+        assert!(Config::from_toml(text, []).is_err());
+        let environment = [("MARKET_API_TOKEN".into(), "example-test-token".into())];
+        let config = Config::from_toml(text, environment).unwrap();
+        assert_eq!(config.server.host, "0.0.0.0");
+        assert!(!config.server.allow_unauthenticated_non_loopback);
+        assert_eq!(config.storage.data_dir, "/var/lib/mdse");
+        assert!(config.storage.sync_on_flush && config.storage.sync_on_seal);
+        assert_eq!(config.storage.shutdown_timeout.get(), 30_000_000_000);
+        assert_eq!(
+            config.datasets.trades.partitioning.interval.get(),
+            86_400_000_000_000
+        );
+        assert!(config.datasets.trades.retention.enabled);
+        assert!(!format!("{config:?}").contains("example-test-token"));
+        assert!(Config::from_toml(text, [("MARKET_API_TOKEN".into(), "".into())]).is_err());
+    }
+
+    #[test]
+    fn development_example_keeps_history_and_environment_overrides_paths() {
+        let text = include_str!("../../../configs/development.toml");
+        let config = Config::from_toml(text, []).unwrap();
+        assert_eq!(config.server.host, "127.0.0.1");
+        assert!(!config.datasets.trades.retention.enabled);
+        assert!(!config.storage.sync_on_flush);
+        let config = Config::from_toml(
+            text,
+            [
+                (
+                    "MARKET__STORAGE__DATA_DIR".into(),
+                    "/tmp/example data".into(),
+                ),
+                ("MARKET__SERVER__PORT".into(), "9090".into()),
+            ],
+        )
+        .unwrap();
+        assert_eq!(config.storage.data_dir, "/tmp/example data");
+        assert_eq!(config.server.port, 9090);
+    }
+}

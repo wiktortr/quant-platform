@@ -1,0 +1,23 @@
+# Container/local-Linux example; tune to measured workload, not a capacity promise.
+# Requires MARKET_API_TOKEN because the listener is not loopback.
+[server]
+host = "0.0.0.0"
+port = 8080
+allow_unauthenticated_non_loopback = false
+
+[storage]
+data_dir = "/var/lib/mdse"
+memory_budget_mb = 256
+maintenance_memory_reserve_mb = 96
+sync_on_flush = true
+sync_on_seal = true
+shutdown_timeout = "30s"
+
+# WARNING: enabling/shortening retention can permanently delete expired segments.
+[datasets.trades.retention]
+enabled = true
+duration = "30d"
+
+[logging]
+level = "info"
+format = "json"

@@ -1,0 +1,29 @@
+# Allow only build inputs; exclude local data, credentials, IDE, coverage/results.
+**
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!rustfmt.toml
+!crates/
+!crates/**
+!services/
+!services/**
+!tools/
+!tools/market-bench/
+!tools/market-bench/**
+!configs/
+!configs/default.toml
+!configs/production.toml
+!configs/development.toml
+!docs/
+!docs/openapi.json
+!infrastructure/
+!infrastructure/docker/
+!infrastructure/docker/market-data-server/
+!infrastructure/docker/market-data-server/Dockerfile
+# Never send nested local credentials/build state from otherwise allowed crates.
+**/.env
+**/.env.*
+**/.git
+**/.idea
+**/target

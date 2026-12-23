@@ -15,4 +15,14 @@ jobs:
       - run: cargo build --workspace --release --locked
       - name: Benchmark correctness smoke (not a performance gate)
         run: cargo run -p market-bench --release --locked -- --config benchmarks/scenarios/smoke.toml > target/benchmark-smoke.json
-      # Docker build is added with deployment artifacts in M8.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build non-root release image
+        run: docker build --tag mdse:ci --file infrastructure/docker/market-data-server/Dockerfile .
+      - name: Verify Compose startup, SIGTERM and persistent container replacement
+        run: python3 scripts/m8_smoke.py --image mdse:ci
+      - name: Show deployment verification report
+        if: always()
+        run: cat target/deployment/m8-smoke.json

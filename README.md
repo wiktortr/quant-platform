@@ -1,13 +1,13 @@
 # Market Data Storage Engine
 
 Technical specification v2.0.
-Status: M7 — reproducible benchmarks, measured optimization and updated coverage implemented.
-See [M7 implementation report](docs/milestones/m7.md),
-[actual benchmark results](benchmarks/results/2026-12-21/report.md),
-[runner commands](benchmarks/README.md) and
-[coverage](docs/reports/coverage-m7-2026-12-21.md).
-REST contracts remain described in [M6 behavior](docs/m6-rest.md) and
-[OpenAPI](docs/openapi.json). Deployment/Docker is the next milestone (M8).
+Status: M8 — single-node Storage Engine MVP implemented locally, including
+non-root Docker/Compose deployment and verified persistent container replacement.
+See [M8 report](docs/milestones/m8.md), [deployment guide](docs/deployment.md),
+[coverage](docs/reports/coverage-m8-2026-12-23.md) and
+[measured performance/limitations](benchmarks/results/2026-12-21/report.md).
+REST contracts: [behavior](docs/m6-rest.md), [OpenAPI](docs/openapi.json).
+Hosted CI execution and production capacity certification are not claimed.
 
 ## Purpose
 
@@ -38,6 +38,7 @@ trade events.
 | [API](docs/api.md) | REST contracts and error handling |
 | [Configuration](docs/configuration.md) | TOML and environment variables |
 | [Benchmarks](docs/benchmarks.md) | Performance methodology |
+| [Deployment](docs/deployment.md) | Docker, Linux operations, persistence and recovery |
 | [Testing](docs/testing.md) | Required verification scenarios |
 | [Roadmap](docs/roadmap.md) | Implementation milestones and acceptance |
 | [ADRs](docs/decisions/) | Architecture decisions |
@@ -167,6 +168,41 @@ coverage require localhost TCP access.
 
 M7 adds reproducible benchmarks and measured optimization; M8 adds Docker/Compose
 and deployment documentation. No performance measurements are claimed.
+
+## Docker deployment
+
+Docker Engine and Compose must be running. From the repository root:
+
+```sh
+export MARKET_API_TOKEN="$(openssl rand -hex 32)"
+docker compose -f infrastructure/compose/compose.yaml up --build -d --wait
+curl --fail http://127.0.0.1:8080/health/ready
+```
+
+Compose publishes only localhost, runs as UID/GID 10001, mounts a persistent named
+volume and read-only production config, and applies finite resource/log limits.
+Read the [deployment guide](docs/deployment.md) before attaching existing data:
+production enables 30-day retention, which can permanently delete expired segments.
+Buffered acknowledgments remain non-durable; a persistent volume is not a backup.
+Normal container replacement preserves the volume. `down --volumes` deletes it.
+
+```sh
+docker compose -f infrastructure/compose/compose.yaml stop
+docker compose -f infrastructure/compose/compose.yaml up -d --no-build --force-recreate --wait
+```
+
+For local development with historical-data retention disabled:
+
+```sh
+cargo run -p market-data-server --release -- --config configs/development.toml
+```
+
+Docker validation uses a unique disposable project and cleans only its own resources:
+
+```sh
+docker build -t mdse:local -f infrastructure/docker/market-data-server/Dockerfile .
+python3 scripts/m8_smoke.py --image mdse:local
+```
 
 ## Benchmarks
 

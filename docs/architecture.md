@@ -372,3 +372,19 @@ ZeroMQ will be an independent transport adapter, not a reason to
 rewrite the storage engine.
 
 No cluster, routing or replication implementation is required now.
+
+## 15. Implemented M8 deployment boundary
+
+A multi-stage image builds the existing server and runs its executable directly
+as non-root PID 1. Compose is one service with a single persistent local data
+volume, read-only configuration/root, bounded resources/logs, localhost host-port
+publication, token authentication and readiness. No storage protocol or network
+transport is added. Normal SIGTERM drains the existing runtime; finite container
+stop grace cannot guarantee completion of arbitrarily slow kernel I/O.
+
+[ADR 0015](decisions/0015-m8-single-owner-container.md) records image/ownership and
+resource choices. [Deployment](deployment.md) documents retention, permissions,
+replacement, stopped-root backup and operator limits. Do not share a data volume
+between writer replicas or infer WAL/replication/durable acknowledgments from
+container persistence. Local verification uses a Linux/arm64 Docker Desktop VM;
+hosted Linux CI is configured separately and not claimed as executed locally.

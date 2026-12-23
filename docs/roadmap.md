@@ -4,10 +4,11 @@ Complete milestones sequentially.
 Each milestone requires tests, documentation and an implementation
 report before proceeding.
 
-Implementation status: M1, M2, M3, M4, M5, M6 and M7 completed locally; see [M1 report](milestones/m1.md),
+Implementation status: M1, M2, M3, M4, M5, M6, M7 and M8 completed locally; see [M1 report](milestones/m1.md),
 [M2 report](milestones/m2.md), [M3 report](milestones/m3.md) and
 [M4 report](milestones/m4.md), [M5 report](milestones/m5.md) and
-[M6 report](milestones/m6.md) and [M7 report](milestones/m7.md). M8 remains unimplemented.
+[M6 report](milestones/m6.md), [M7 report](milestones/m7.md) and [M8 report](milestones/m8.md).
+All prescribed milestones are implemented; hosted CI execution remains to be observed.
 
 ## M1 — Workspace and domain foundation
 
@@ -145,36 +146,36 @@ Acceptance:
 
 ## Final definition of done
 
-- [ ] Rust release workspace compiles.
-- [ ] Architecture is single-node.
-- [ ] No PostgreSQL or WAL.
-- [ ] UUID v7 instrument metadata is persisted.
-- [ ] Fixed-point scales are validated and immutable.
-- [ ] Physical columnar storage is implemented.
-- [ ] No UUID occurs inside segment generations.
-- [ ] Configurable partitioning is implemented.
-- [ ] committed_rows prevents partial-row visibility.
-- [ ] Segment files and external indexes are versioned.
-- [ ] CURRENT selects exactly one published generation.
-- [ ] Active and immutable segment lifecycles are correct.
-- [ ] Raw and compressed query results are correct.
-- [ ] Column projection is supported.
-- [ ] mmap is safely implemented and benchmarked.
-- [ ] Compression runs in background workers.
-- [ ] Retention works with writers and readers.
-- [ ] Local catalog is reconstructible.
-- [ ] Restart behavior and corruption handling are documented.
-- [ ] REST and Storage Inspection API are complete.
-- [ ] Configuration works through TOML and environment variables.
-- [ ] API/client code preserves exact i64 values.
-- [ ] Resource limits and backpressure work.
-- [ ] Unit, integration and recovery tests pass.
-- [ ] Property-based tests pass.
-- [ ] Actual write/read/compression benchmarks are documented.
-- [ ] Docker and Compose work.
-- [ ] CI passes.
-- [ ] OpenAPI matches the implemented API.
-- [ ] README and technical documentation are up to date.
+- [x] Rust release workspace compiles.
+- [x] Architecture is single-node.
+- [x] No PostgreSQL or WAL.
+- [x] UUID v7 instrument metadata is persisted.
+- [x] Fixed-point scales are validated and immutable.
+- [x] Physical columnar storage is implemented.
+- [x] No UUID occurs inside segment generations.
+- [x] Configurable partitioning is implemented.
+- [x] committed_rows prevents partial-row visibility.
+- [x] Segment files and external indexes are versioned.
+- [x] CURRENT selects exactly one published generation.
+- [x] Active and immutable segment lifecycles are correct.
+- [x] Raw and compressed query results are correct.
+- [x] Column projection is supported.
+- [x] mmap is safely implemented and benchmarked.
+- [x] Compression runs in background workers.
+- [x] Retention works with writers and readers.
+- [x] Local catalog is reconstructible.
+- [x] Restart behavior and corruption handling are documented.
+- [x] REST and Storage Inspection API are complete.
+- [x] Configuration works through TOML and environment variables.
+- [x] API/client code preserves exact i64 values.
+- [x] Resource limits and backpressure work.
+- [x] Unit, integration and recovery tests pass.
+- [x] Property-based tests pass.
+- [x] Actual write/read/compression benchmarks are documented.
+- [x] Docker and Compose work.
+- [ ] Hosted CI passes (not executed from this local session; local equivalent gates pass).
+- [x] OpenAPI matches the implemented API.
+- [x] README and technical documentation are up to date.
 
 ## Post-MVP
 
