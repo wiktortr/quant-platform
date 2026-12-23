@@ -1,0 +1,58 @@
+[
+  {
+    "interval": "1m",
+    "start_ts": "1797465600000000000",
+    "open": "10000",
+    "high": "10500",
+    "low": "9900",
+    "close": "10300",
+    "volume": "10",
+    "buy_volume": "5",
+    "sell_volume": "4",
+    "unknown_volume": "1",
+    "delta_volume": "1",
+    "trade_count": "4"
+  },
+  {
+    "interval": "1m",
+    "start_ts": "1797465660000000000",
+    "open": "10200",
+    "high": "10200",
+    "low": "10200",
+    "close": "10200",
+    "volume": "5",
+    "buy_volume": "0",
+    "sell_volume": "5",
+    "unknown_volume": "0",
+    "delta_volume": "-5",
+    "trade_count": "1"
+  },
+  {
+    "interval": "1h",
+    "start_ts": "1797465600000000000",
+    "open": "10000",
+    "high": "10500",
+    "low": "9900",
+    "close": "10200",
+    "volume": "15",
+    "buy_volume": "5",
+    "sell_volume": "9",
+    "unknown_volume": "1",
+    "delta_volume": "-4",
+    "trade_count": "5"
+  },
+  {
+    "interval": "4h",
+    "start_ts": "1797465600000000000",
+    "open": "10000",
+    "high": "10500",
+    "low": "9900",
+    "close": "10200",
+    "volume": "15",
+    "buy_volume": "5",
+    "sell_volume": "9",
+    "unknown_volume": "1",
+    "delta_volume": "-4",
+    "trade_count": "5"
+  }
+]

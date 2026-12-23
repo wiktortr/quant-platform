@@ -330,3 +330,25 @@ units before building the image. They are outside Rust LLVM coverage totals.
 The completed Large variant and deliberately interrupted default-size attempt are
 preserved in the [supplementary benchmark report](../benchmarks/results/2026-12-23/report.md).
 They do not change Rust test counts or inflate coverage counters.
+
+## 19. M9 acceptance (planned)
+
+Run every [T01–T10 scenario](candles-v3/acceptance.md) in isolated roots.
+Use scales 2 and 0, controlled UTC starting 2026-12-17 00:01:01 and 5s lateness.
+Feed [unordered trades](candles-v3/examples/trades.json) and compare
+[expected values](candles-v3/examples/expected.json) through 04:00:05.
+Test [direct import](candles-v3/examples/direct.json) separately before hybrid.
+
+- T01–T03 cover revision conflicts, independent intervals, direct retries,
+  visibility before flush and clock-only closure without empty windows.
+- T04–T06 exercise checked sums, ties, replay after compression, duplicate IDs
+  and correction. The repaired first minute has low and close 9800, volume 12,
+  delta 3 and five executions. The second minute remains unchanged.
+- T07 selects 50 then 10 after coverage confirmation. Never return 60.
+- T08 interrupts both sides of CURRENT and the gap between trade flush and
+  derived publication. Exercise retention holds and unsafe replay refusal.
+- T09–T10 cover stale cursors, inspection, 401/403, OpenAPI, client compatibility,
+  stopped workers, concurrent reads and exhaustion without lost intervals.
+
+Also run the [v2 copy rehearsal](deployment.md), workspace gates, CI and
+Compose checks. Preserve the v2 regression suite and report actual evidence.

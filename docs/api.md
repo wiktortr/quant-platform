@@ -514,3 +514,41 @@ Disk capacity/temporary lengths are timestamped periodic global samples, while
 catalog row/size counts come from the request's owned visibility snapshot.
 Cursors are process-bound; restart requires a fresh query. HTTP timeout does not
 cancel an already started storage operation or prove that a write was rejected.
+
+## 12. M9 REST extension (planned)
+
+The inventory in section 2 and served OpenAPI describe v2. The
+[full v3 contract](candles-v3/api.md) extends /api/v1. Resolve the
+[metadata and authorization decisions](decisions/0016-m9-time-candles.md)
+before shipping. Update OpenAPI and the Rust client together with the routes.
+
+| Method and relative path | Behavior |
+|---|---|
+| POST /instruments, GET /instruments/{uuid} | Optional candle registration and revisioned metadata. Legacy registration preserves settings. |
+| PUT /instruments/{uuid}/candles | Replace with If-Match, initially "0". Return ETag, revision and effective_from_ns. Missing condition gives 428, mismatch 412. |
+| POST /trades, GET /trades/{uuid} | Optional trade_type and sequence_id, explicit new projections. Keep the six-field default. Accept type as alias, reject disagreements with 422. Missing side/type means unknown. |
+| POST /candles | One UUID and interval, full direct snapshots. Validate all keys, alignment, OHLC and breakdowns first. Report inserted, updated, unchanged or explicit partial acceptance. |
+| GET /candles/{uuid} | Required interval and [from,to) on start_ts, ascending. Default effective, include_open=true, strict=false. Support columns, limit and cursor. |
+| POST /candles/{uuid}/rebuild, GET /candles/jobs/{job_id} | Trusted bounded derived repairs over whole windows, dry_run, 202 job ID and bounded status with skipped ranges. |
+| PUT /storage/trades/{uuid}/coverage | Trusted evidence_id and input_revision from trade inspection. Reject changed input with 409. Refresh affected derived windows. |
+| GET /storage/candles/{uuid}/stats, /partitions, /segments | Under the same instrument prefix require interval and direct or derived. Count physical versions separately from visible windows. |
+| GET /storage/candles/{uuid}/partitions/{partition}/segments/{segment} | Segment details with the same interval and source filters. |
+
+Include candles in dataset listing, aggregate stats and flush. Flush never
+forces closure. Encode times, prices, quantities, sequences and large counts
+as decimal strings. Positive configuration and candle revisions are JSON
+integers up to 2^53−1. Absent configuration has revision zero.
+
+Direct starts at revision 1. Identical retries are unchanged. Older or conflicting
+revisions return 409. Closed corrections require a higher revision and
+correction_reason. Never reopen or inherit omitted fields. A supplier's overdue
+open record becomes stale without changing its revision.
+
+Filter excluded open windows before [source selection](candles-v3/aggregation.md).
+Prefer fresh, then closed, then complete > unverified > partial. Break ties
+in favor of derived only for complete coverage. Never mix fields. Explicit
+sources never fall back. Always retain identity, source, state, revision and
+quality in projections. Unknown statistics are null. Return warnings for stale
+fallback. Strict reads fail with 409 INCOMPLETE_DATA for stale, non-complete
+or known gaps. Bind cursors to UUID, filters and view version. Changed results
+give 409 CURSOR_STALE. Refresh by key and compare (source, revision).

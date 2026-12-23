@@ -486,3 +486,43 @@ Partially expired segments remain until safe whole-segment deletion.
 - Compression preserves exact logical values and row ordering.
 - Every segment belongs to one instrument and one partition.
 - Invalid data must produce controlled errors.
+
+## 17. M9 schema proposal
+
+Sections 1–16 document the v2 trades baseline. Preserve its layout, column IDs,
+index widths and byte interpretation. See [storage requirements](candles-v3/storage.md)
+and [pending format decisions](decisions/0016-m9-time-candles.md).
+
+- Keep datasets/trades/layout_v1/{uuid}/metadata.toml as the single registry.
+  Read metadata v1 as off. [Metadata v2](candles-v3/examples/metadata.toml)
+  adds settings and revision. Persist the activation boundary atomically with
+  the change. Registration never requires a trade segment.
+- Dispatch by recorded schema. Read legacy trades as unknown type and null
+  sequence. Use a new schema for new segments. Never append extended rows to
+  a v1 prefix. Add trade_type.col (u8 codes 0–9 in the linked storage table
+  order), sequence_id.col (u64 plus validity bitmap) and UTF-8 bytes with
+  offsets for other labels. Preserve these through sorting and compression.
+- Proposed path is datasets/candles/layout_v1/{uuid}/{interval}/{source}/{partition}/{segment}/
+  for direct and derived. Partition and index by start_ts. Store neither UUID
+  nor scales in segments. Use existing LE, prefix, pinning and CURRENT rules.
+- Each physical row is a full revision. Use i64 start and OHLC, i128 volumes
+  and delta, u64 counts and revision, u8 state and coverage. Store derived
+  type × side quantities and counts in separate columns. Direct may have only
+  marginal totals. Validity bitmaps distinguish unavailable groups from zero.
+  Version integrity and compression descriptors for the extended column sets.
+  The v1 seven-CRC entry cannot describe these additional payloads.
+- Rebuild an external latest-revision index by (UUID, interval, start_ts, source)
+  from committed records. Compare revisions across segments. Never resurrect
+  an older version on cleanup. Effective has no physical rows.
+
+Flush open direct snapshots. Persist derived on closure or correction after
+the required trade prefixes and metadata. Record input versions, committed
+boundaries and coverage evidence. On restart check for changed and newly
+created late segments, reconstruct open windows and resume repairs. Mark
+unproven results stale. Preserve existing results with needs_backfill when
+safe replay is impossible and expose missing windows in inspection.
+
+Block trade retirement while any dependent window is open, unpublished or
+awaiting repair. Report the hold, throttle on disk pressure and record planned
+expiry. Preserve candle quality after trade expiry. Independent candle retention
+expires all versions of a key by end_ts, respecting pins and safe retirement.

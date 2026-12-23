@@ -5,7 +5,8 @@
 Market Data Storage Engine (MDSE).
 High-performance specialized market data storage engine in Rust.
 
-Current implementation scope: Phase 1 — Storage Engine MVP.
+Implemented baseline: MDSE v2, M1–M8 (Storage Engine MVP).
+Next milestone: M9 — MDSE v3 time candles. Keep v2 working throughout.
 
 ## Mandatory reading
 
@@ -21,17 +22,27 @@ Before modifying the repository, read:
 8. docs/roadmap.md
 9. docs/decisions/
 10. configs/default.toml
+11. docs/milestones/m9.md
+12. docs/candles-v3/ (all contracts, acceptance cases and examples)
+
+Treat C01–C10 and T01–T10 as M9 scope. Distinguish proposed contracts
+from shipped behavior. Resolve open compatibility decisions in ADR 0016
+before implementing affected changes. Examples are fixtures, not runtime defaults.
 
 ## Non-negotiable requirements
 
 - Rust stable and Cargo Workspace.
 - Single-node architecture.
-- Trades dataset only.
+- Trades plus M9 trade-price time candles only. No exchange connector, push transport or separate aggregation service.
 - No PostgreSQL or external metadata database.
 - No WAL.
 - Instrument identity is UUID v7.
-- Minimal local instrument metadata.
-- Price and quantity are fixed-point i64.
+- One local instrument registry with immutable scales and optional revisioned candle settings per UUID.
+- Prices and trade quantities are fixed-point i64. Use checked i128 candle volumes and deltas and u64 counts.
+- Keep direct and derived revisions independent. Effective selects one whole source per window.
+- Share deterministic live/replay aggregation in market-storage. Deduplicate for aggregation only.
+- Publish accepted trades and all affected intervals together before flush, including stale markers for pending repairs.
+- Preserve derived results across trade expiry. Block unsafe retention and report gaps.
 - Physical columnar storage.
 - Each column is stored in a separate binary file.
 - No instrument UUID inside segment files.
@@ -90,6 +101,10 @@ Before completing a milestone, run where applicable:
 
 If a command cannot be executed, report the reason.
 
+M9 also requires T01–T10, a v2 data-copy upgrade test, legacy client
+regression checks, matching OpenAPI and Rust client, CI, Docker Compose
+and measured comparisons against aggregation off.
+
 ## Architecture changes
 
 Changes to these items require explicit approval:
@@ -101,7 +116,7 @@ Changes to these items require explicit approval:
 - Partition naming and layout version.
 - Meaning of committed_rows.
 - Durability guarantees.
-- MVP scope.
+- MVP scope and any further changes to the documented M9 scope.
 
 Use an Architecture Decision Record for material changes.
 

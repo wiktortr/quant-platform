@@ -1,6 +1,6 @@
 # Market Data Storage Engine
 
-Technical specification v2.0.
+Implemented specification v2.0.
 Status: M8 — single-node Storage Engine MVP implemented locally, including
 non-root Docker/Compose deployment and verified persistent container replacement.
 See [M8 report](docs/milestones/m8.md), [deployment guide](docs/deployment.md),
@@ -10,6 +10,14 @@ REST contracts: [behavior](docs/m6-rest.md), [OpenAPI](docs/openapi.json).
 Hosted CI execution and production capacity certification are not claimed.
 [Final M1–M8 verification](docs/reports/final-verification-2026-12-23.md) records
 follow-up fixes and fresh cross-platform checks.
+
+## Next milestone
+
+[M9 — time candles](docs/milestones/m9.md) plans direct OHLCV imports without
+trades and live per-instrument aggregation visible through REST before flush.
+The [v3 requirements](docs/candles-v3/README.md) include source selection,
+quality, revisions and recovery. The commands, OpenAPI and configuration below
+describe v2. The current server rejects the new configuration keys.
 
 ## Purpose
 

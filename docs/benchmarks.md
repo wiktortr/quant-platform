@@ -167,3 +167,18 @@ network and Linux hardware performance remain unmeasured. Configured managed lea
 logical file lengths and OS block counters have different scopes, documented in
 the runner/report. Initial goals remain hypotheses; deviations, stack evidence and
 proposed bounded next experiments are part of the report rather than hidden.
+
+## 10. M9 candle measurements (planned)
+
+Run the [acceptance matrix](candles-v3/acceptance.md) separately for storage
+and REST. Cross off, 1m, 1m+1h+4h and all nine intervals with 1 and 100 UUIDs,
+batches of 1, 1000 and 8192, ordered input and 1% late input. Hold commit,
+seed, hardware and sync policy fixed. Measure overhead relative to off.
+Also import one million direct candles, read the latest 1000 and time restart
+replay and rebuild.
+
+Report trades/s, import and rebuild candles/s, acceptance-to-visibility
+p50/p95/p99, closure drift from end plus lateness, repair backlog, managed
+memory, RSS, CPU, index sizes, file count and bytes written. Separate network
+latency from exchange time. Verify immediate visibility or stale correction
+markers independently of timing. Set candle SLOs only after measurement.

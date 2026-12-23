@@ -201,3 +201,18 @@ all verification and cleanup complete. Errors, including a cleanup exception aft
 otherwise successful HTTP checks, remain failures in both process outcome and the
 saved report. [Final verification](reports/final-verification-2026-12-23.md) records
 actual normal and injected-failure runs; this does not change server behavior.
+
+## Planned M9 upgrade and rollback
+
+Before upgrading, stop the owner and back up the entire v2 data root using
+the procedure above. Rehearse on an isolated copy with trade retention disabled
+to preserve fixtures. Verify registration, queries and inspection on old raw
+and compressed segments. Expect no automatic history rebuild or candle
+production for v1 metadata. Enable selected instruments explicitly. Check
+current windows, coverage and repair status after restart.
+
+Monitor free space, blocked trade expiry and pending repairs. Candle retention
+starts disabled. Treat a root written with new metadata or schemas as incompatible
+with the old binary. Stop the new owner and restore the compatible backup to
+a separate root or perform a verified migration before downgrade. Restoring
+the backup excludes subsequent writes. Preserve the newer root for reconciliation.

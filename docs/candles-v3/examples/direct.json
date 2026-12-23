@@ -1,0 +1,16 @@
+{
+  "instrument_id": "019b2a1c-7f10-7000-8000-123456789abc",
+  "interval": "1m",
+  "candles": [
+    {
+      "start_ts": "1797465600000000000",
+      "open": "10000",
+      "high": "10500",
+      "low": "9900",
+      "close": "10300",
+      "volume": "50",
+      "state": "closed",
+      "revision": 1
+    }
+  ]
+}

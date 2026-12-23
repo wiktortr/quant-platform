@@ -1,4 +1,4 @@
-# Market Data Storage Engine — Requirements v2.0
+# Market Data Storage Engine — Requirements v3 (planned) over v2.0
 
 ## 1. Normative language
 
@@ -6,7 +6,7 @@ MUST: mandatory acceptance requirement.
 SHOULD: preferred approach; deviations require documentation.
 MAY: optional functionality.
 
-This specification supersedes v1.0.
+FR-001–FR-030 describe the implemented v2 baseline. M9 adds C01–C10 below.
 Configuration defaults and performance goals are initial assumptions,
 not measured results.
 
@@ -21,6 +21,17 @@ The engine is a specialized time-series store, not a general-purpose
 SQL database.
 
 ## 3. Scope
+
+### M9 incremental scope
+
+[Requirements C01–C10](candles-v3/requirements.md) and their matching
+[acceptance tests](candles-v3/acceptance.md) extend the baseline. A registered
+UUID can import trade-price OHLCV without trades, aggregate accepted executions
+in real time for each configured interval, or do both independently. Historical
+reads survive disabling production. The [aggregation contract](candles-v3/aggregation.md)
+defines deterministic windows, side × execution type statistics, corrections,
+coverage and selection of one complete record per key. A selected record may
+have partial or unverified coverage. See [M9](milestones/m9.md) for delivery order.
 
 ### In scope
 
@@ -51,10 +62,10 @@ SQL database.
 - Automatic failover and distributed queries.
 - Kraken or other exchange integration.
 - Ingestion and synchronization services.
-- Deduplication of retransmitted trades.
+- Removing duplicates from the raw trade archive.
 - Trading strategies and order execution.
-- Order book, tickers and other datasets.
-- OHLCV aggregation and technical indicators.
+- Datasets beyond trades and time candles, including order books and tickers.
+- Volume bars, mark/index candles and technical indicators.
 - SQL, DSL, Python SDK and Angular UI.
 - ZeroMQ implementation.
 - In-place maintenance of historical segments.
@@ -70,7 +81,7 @@ SQL database.
 | FR-003 | Prevent changes to an existing instrument's scales. |
 | FR-004 | Accept batch writes for registered instruments. |
 | FR-005 | Use bounded columnar buffers. |
-| FR-006 | Partition by exchange_ts in UTC. |
+| FR-006 | Partition trades by exchange_ts in UTC. |
 | FR-007 | Support late and out-of-order trades. |
 | FR-008 | Rotate segments by configurable time, size or row limits. |
 | FR-009 | Store columns in independent binary files. |
@@ -101,13 +112,13 @@ SQL database.
 InstrumentId is a validated UUID v7 supplied by the caller.
 The engine must not generate instrument identifiers.
 
-InstrumentMetadata contains exactly the required domain fields:
+Required identity and scale fields remain unchanged.
 
 - uuid: UUID v7
 - price_scale: unsigned integer
 - quantity_scale: unsigned integer
 
-The metadata file may contain a metadata format version.
+M9 adds optional revisioned [candle settings](configuration.md) to local metadata.
 
 No exchange name, symbol, tick size, asset class or contract
 multiplier is required or managed by the engine.
@@ -123,13 +134,20 @@ multiplier is required or managed by the engine.
 | side | u8 | 0 = buy, 1 = sell, 2 = unknown |
 | trade_id | UTF-8 bytes | Original source trade identifier |
 
+M9 adds optional trade_type and numeric u64 sequence_id. Legacy rows yield
+unknown and null respectively. Preserve unrecognized type labels as UTF-8.
+Candle OHLC uses the price scale, checked i128 volume and delta use the quantity
+scale, and counts use checked u64. Missing breakdowns differ from known zeros.
+
 Instrument UUID is passed once per batch, not per trade.
 
 Trade IDs must preserve the original source identifier without
 lossy conversion. Default maximum: 256 UTF-8 bytes. Empty IDs are
 rejected. Neither UUID trade IDs nor numeric exchange IDs are assumed.
 
-Trade ID uniqueness is not enforced in MVP.
+Raw retries may repeat. For aggregation, count a stable ID once per UUID
+across buffered and retained trades. Ignore receive_ts for equality. Reject
+conflicting new executions before acceptance when aggregation is enabled.
 
 ### Fixed-point representation
 
@@ -167,7 +185,11 @@ must not silently return incomplete rows.
 
 committed_rows is a visibility boundary, not a transaction log.
 
-## 7. Query requirements
+M9 success also requires simultaneous visibility of the accepted trades and
+all affected derived windows or their pending correction markers. A successful
+direct import makes its snapshot visible. Both acknowledgments remain buffered.
+
+## 7. Trade query requirements
 
 Queries use an instrument UUID and a half-open range [from, to).
 

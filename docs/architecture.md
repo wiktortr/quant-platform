@@ -388,3 +388,32 @@ replacement, stopped-root backup and operator limits. Do not share a data volume
 between writer replicas or infer WAL/replication/durable acknowledgments from
 container persistence. Local verification uses a Linux/arm64 Docker Desktop VM;
 hosted Linux CI is configured separately and not claimed as executed locally.
+
+## 16. M9 extension — planned
+
+The preceding write, ordering and partition rules describe trades.
+[ADR 0016](decisions/0016-m9-time-candles.md) extends the same owner and catalog.
+
+- market-types adds Candle, Interval, TradeType, CandleSource and CandleCoverage
+  and extends Trade. market-storage owns a shared apply/close/replay module.
+  Keep exchange mapping outside the workspace engine. Extend market-protocol,
+  market-client and market-data-server within their existing boundaries.
+- Serialize batch acceptance, configuration changes and snapshot publication
+  per instrument across partitions. Reserve the full update before publication.
+  Publish trades and every interval together, or publish dirty markers for
+  historical corrections. Defer or reject work when resources run out.
+- Update each interval directly in O(active intervals) per execution excluding
+  ID lookup. Check full IDs against RAM and retained storage using a bounded
+  cache and rebuildable disk lookup. Never count flush or generation changes.
+- Use [event ordering](candles-v3/aggregation.md) for open and close, independent
+  of raw query tie order. Track both extreme keys, OHLCV and type × side totals.
+  Use UTC half-open windows anchored at epoch except Monday for weeks. Close
+  nonempty derived windows at end plus lateness even in silence. Never synthesize
+  empty windows or reopen closed ones on clock rollback.
+- Keep open derived windows in RAM. Queue bounded repairs for late executions
+  across every affected interval. Replay pinned input, check its revision before
+  replacing a result and retry on change. Expose stale results and gaps.
+  Track closure lag, backlog, backfill and blocked retention in inspection.
+- Candle segment identity adds interval and physical source before partition.
+  Resolve revisions and effective selection on one pinned view before pagination.
+  See [storage and restart](candles-v3/storage.md).

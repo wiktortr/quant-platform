@@ -1,0 +1,10 @@
+metadata_version = 2
+uuid = "019b2a1c-7f10-7000-8000-123456789abc"
+price_scale = 2
+quantity_scale = 0
+
+[candles]
+revision = 1
+mode = "hybrid"
+intervals = ["1m", "1h", "4h"]
+allowed_lateness = "5s"

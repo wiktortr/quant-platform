@@ -262,3 +262,29 @@ The image/Compose health check assumes container port 8080; change health and po
 mapping together if overriding the listener. RAM/CPU/PID/FD/stop/log limits are
 container examples, distinct from engine managed budgets. See [deployment and
 verified smoke commands](deployment.md).
+
+## 16. M9 candle configuration (planned)
+
+The current parser rejects these keys. The [global fragment](candles-v3/examples/config-fragment.toml)
+illustrates startup TOML with the usual environment precedence, including
+MARKET__DATASETS__CANDLES__CLOSE_TICK=250ms. Its example values enable production,
+cap intervals at 16 per UUID, tick every 250ms, bound pending rebuilds at 128
+with one worker, partition at 30d, delay compression by 2h and disable candle
+retention. Validate memory for the extended row widths, ID cache, windows,
+workers and queue. Global enabled=false pauses production, preserves historical
+reads and marks the paused range for replay.
+
+[Instrument settings](candles-v3/examples/metadata.toml) change through the
+revisioned REST operation without a process restart. Missing section means
+off, revision 0 and no intervals. No global interval list applies. Modes are
+off, direct (imports), derived (trades) and hybrid (both). Only off permits
+an empty list. Support 1m, 5m, 15m, 30m, 1h, 4h, 12h, 1d and 1w. Normalize
+60m to 1h before duplicate checks. Reject calendar months, nonpositive,
+overflowing or excessive intervals. The proposed allowed_lateness is 5s.
+
+Serialize changes with writes. For newly enabled derived intervals replay the
+current window from one snapshot and apply subsequent changes once. Mark an
+incomplete start partial or unverified. Older history requires explicit rebuild.
+Removal preserves history and marks interrupted windows closed, partial,
+reason=disabled. Re-enable by recomputing the current derived window.
+See [ADR 0016](decisions/0016-m9-time-candles.md) for direct revision handling.

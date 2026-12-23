@@ -1,0 +1,55 @@
+{
+  "instrument_id": "019b2a1c-7f10-7000-8000-123456789abc",
+  "trades": [
+    {
+      "exchange_ts": "1797465620000000000",
+      "receive_ts": "1797465661000000000",
+      "trade_id": "t1",
+      "price": "10500",
+      "quantity": "4",
+      "side": "sell",
+      "trade_type": "liquidation",
+      "sequence_id": "101"
+    },
+    {
+      "exchange_ts": "1797465610000000000",
+      "receive_ts": "1797465661000000001",
+      "trade_id": "t0",
+      "price": "10000",
+      "quantity": "2",
+      "side": "buy",
+      "trade_type": "fill",
+      "sequence_id": "100"
+    },
+    {
+      "exchange_ts": "1797465650000000000",
+      "receive_ts": "1797465661000000002",
+      "trade_id": "t3",
+      "price": "10300",
+      "quantity": "3",
+      "side": "buy",
+      "trade_type": "partial_liquidation",
+      "sequence_id": "103"
+    },
+    {
+      "exchange_ts": "1797465630000000000",
+      "receive_ts": "1797465661000000003",
+      "trade_id": "t2",
+      "price": "9900",
+      "quantity": "1",
+      "side": "unknown",
+      "trade_type": "unknown",
+      "sequence_id": "102"
+    },
+    {
+      "exchange_ts": "1797465660000000000",
+      "receive_ts": "1797465661000000004",
+      "trade_id": "t4",
+      "price": "10200",
+      "quantity": "5",
+      "side": "sell",
+      "trade_type": "rfq",
+      "sequence_id": "104"
+    }
+  ]
+}

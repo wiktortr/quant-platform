@@ -1,0 +1,9 @@
+[datasets.candles]
+enabled = true
+max_intervals_per_instrument = 16
+close_tick = "250ms"
+max_pending_rebuilds = 128
+rebuild_workers = 1
+partition_interval = "30d"
+retention_enabled = false
+compression_delay = "2h"
