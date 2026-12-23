@@ -159,9 +159,11 @@ threshold. [ADR 0014](decisions/0014-m7-bounded-read-reuse.md) records measured,
 bounded query/frame reuse without format/API/publication changes.
 
 The matrices above remain the broader experiment specification. This local report
-does not claim an exhaustive cross-product: Large/Stress, long sustained saturation,
-true cold-cache, physical device I/O bandwidth/bytes, remote network and Linux
-hardware execution remain unmeasured. Configured managed leases, process-wide RSS,
+does not claim an exhaustive cross-product. Final verification added a completed
+10m-row Large variant and preserved an interrupted default-size attempt in the
+[supplementary report](../benchmarks/results/2026-12-23/report.md). Stress, long
+sustained saturation, true cold-cache, physical device I/O bandwidth/bytes, remote
+network and Linux hardware performance remain unmeasured. Configured managed leases, process-wide RSS,
 logical file lengths and OS block counters have different scopes, documented in
 the runner/report. Initial goals remain hypotheses; deviations, stack evidence and
 proposed bounded next experiments are part of the report rather than hidden.

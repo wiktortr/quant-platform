@@ -92,3 +92,12 @@ M4 adds no compression, retention or REST transport. No durability beyond the
 specified synchronized generation publication is claimed; RAM acceptance and
 ordinary flush retain their documented limitations. Performance measurements
 and optimization belong to M7.
+
+## Final M1–M8 verification follow-up
+
+`StorageEngine::seal` rejects an unregistered instrument with UnknownInstrument
+without changing engine availability, matching scoped flush validation. Genuine
+sealing/storage failures still latch the engine failure and reject later writes.
+Inline engine.rs regressions cover both paths and exact rows after clean reopen.
+This corrects error classification only; sealing/CURRENT/recovery and committed
+visibility protocols are unchanged. See [final verification](reports/final-verification-2026-12-23.md).

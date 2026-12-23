@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify deployment report failure handling
+        run: python3 -m unittest scripts.m8_smoke -v
       - name: Build non-root release image
         run: docker build --tag mdse:ci --file infrastructure/docker/market-data-server/Dockerfile .
       - name: Verify Compose startup, SIGTERM and persistent container replacement

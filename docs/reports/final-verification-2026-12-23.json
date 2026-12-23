@@ -1,0 +1,88 @@
+{
+  "generated_at_utc": "2026-12-23T11:41:03.029248+00:00",
+  "baseline_commit": "91504a6",
+  "source": "working tree with seal-error classification, SDK response validation, deployment report cleanup-status fixes and supplementary Large scenario",
+  "native": {
+    "platform": "Darwin arm64",
+    "rust": "1.99.1",
+    "fmt": "passed",
+    "clippy_workspace_all_targets_all_features": "passed",
+    "tests_passed": 195,
+    "release_workspace": "passed"
+  },
+  "linux": {
+    "platform": "Linux arm64 Docker Desktop VM",
+    "rust": "1.99.1",
+    "fmt": "passed",
+    "clippy_workspace_all_targets_all_features_locked": "passed",
+    "tests_passed": 196,
+    "release_workspace_locked": "passed",
+    "extra_platform_unit": "registry rejects non-UTF8 instrument directory names",
+    "limits": {
+      "cpus": 2,
+      "memory": "2g",
+      "pids": 256
+    }
+  },
+  "examples": {
+    "m2_roundtrip": "passed",
+    "m3_ingest": "passed",
+    "m4_query": "passed",
+    "m5_maintenance": "passed"
+  },
+  "cli_openapi_schema_http_checks": 23,
+  "docker_compose_checks": 15,
+  "coverage_file": "coverage-final-2026-12-23.json",
+  "hosted_github_actions": "not executed against uncommitted changes",
+  "benchmarks": {
+    "historical_valid_artifacts": 31,
+    "historical_final_scenarios": 23,
+    "release_correctness_smoke": "passed",
+    "large10m": {
+      "status": "completed variant passed; default-size attempt deliberately interrupted",
+      "case": "large10m-bounded-segments.toml",
+      "rows": 10000000,
+      "segments": 201,
+      "process_wall_seconds": 1386.33,
+      "ack_records_per_second": 11962.966619237548,
+      "raw_query_p50_ms": 194.78366699999998,
+      "compressed_query_p50_ms": 328.984834,
+      "ratio_data_offsets_indexes": 4.3880652200284365,
+      "raw_artifact": "../../benchmarks/results/2026-12-23/large10m-bounded-segments.json",
+      "default_attempt_wall_seconds": 507.45,
+      "default_attempt_completed": false
+    }
+  },
+  "python_inline_unit_tests_passed": 2,
+  "deployment_report_status_regression": {
+    "status": "regression verified",
+    "cases": [
+      {
+        "source": "baseline",
+        "exception_propagated": true,
+        "saved_status": "ok",
+        "temporary_project_removed_before_failure": true
+      },
+      {
+        "source": "fixed",
+        "exception_propagated": true,
+        "saved_status": "failed",
+        "temporary_project_removed_before_failure": true
+      }
+    ]
+  },
+  "documented_api_method_path_pairs_in_openapi": 16,
+  "rust_library_units": {
+    "native": 143,
+    "linux": 144
+  },
+  "property_functions": 6,
+  "property_case_settings": [
+    96,
+    96,
+    96,
+    96,
+    32,
+    16
+  ]
+}

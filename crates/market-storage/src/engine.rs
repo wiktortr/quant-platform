@@ -1455,7 +1455,11 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
                 }
                 Command::Seal(id, reply) => {
                     let result = writer.seal_instrument(id, origin.elapsed());
-                    if let Err(ref error) = result {
+                    // A missing caller-supplied identity does not indicate damaged
+                    // storage. Preserve availability as for scoped flush requests.
+                    if let Err(ref error) = result
+                        && !matches!(error, StorageError::UnknownInstrument(_))
+                    {
                         writer.fail(error);
                     }
                     let _ = reply.send(result);
@@ -1647,6 +1651,68 @@ mod tests {
         );
         assert_eq!(engine.stats().unwrap().buffered_rows, 0);
         engine.shutdown().unwrap();
+    }
+
+    #[test]
+    fn sealing_unknown_instrument_does_not_disable_registered_writes_or_shutdown() {
+        let root = tempfile::tempdir().unwrap();
+        let config = config(root.path());
+        let engine = StorageEngine::open(config.clone()).unwrap();
+        let metadata = instrument();
+        engine.register_instrument(metadata).unwrap();
+        engine.append_trades(metadata.uuid, &[row(1)]).unwrap();
+        let unknown = "019b2a1c-7f10-7000-8000-000000000001".parse().unwrap();
+        assert!(
+            matches!(engine.seal(unknown), Err(StorageError::UnknownInstrument(id)) if id == unknown)
+        );
+        assert!(engine.stats().unwrap().failure.is_none());
+        engine.append_trades(metadata.uuid, &[row(2)]).unwrap();
+        engine.seal(metadata.uuid).unwrap();
+        engine.shutdown().unwrap();
+        let reopened = StorageEngine::open(config).unwrap();
+        let page = reopened
+            .scan_trades(
+                metadata.uuid,
+                Query {
+                    from: 0,
+                    to: 3,
+                    columns: crate::query::Projection::ALL,
+                    limit: 10,
+                    max_bytes: 4096,
+                    cursor: None,
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            page.rows
+                .iter()
+                .map(|r| r.exchange_ts.unwrap())
+                .collect::<Vec<_>>(),
+            [1, 2]
+        );
+        drop(page);
+        reopened.shutdown().unwrap();
+    }
+
+    #[test]
+    fn sealing_failure_of_registered_instrument_still_disables_writes() {
+        let root = tempfile::tempdir().unwrap();
+        let engine = StorageEngine::open(config(root.path())).unwrap();
+        let metadata = instrument();
+        engine.register_instrument(metadata).unwrap();
+        engine.append_trades(metadata.uuid, &[row(1)]).unwrap();
+        let column = root.path().join(format!(
+            "datasets/trades/layout_v1/{}/1970-01-01T00-00-00Z/000001/gen_000001/price.col",
+            metadata.uuid
+        ));
+        fs::remove_file(column).unwrap();
+        assert!(engine.seal(metadata.uuid).is_err());
+        assert!(engine.stats().unwrap().failure.is_some());
+        assert!(matches!(
+            engine.append_trades(metadata.uuid, &[row(2)]),
+            Err(StorageError::Unavailable)
+        ));
+        assert!(engine.shutdown().is_err());
     }
     #[test]
     fn deterministic_scheduler_rotates_by_rows_age_and_buffer_pressure() {

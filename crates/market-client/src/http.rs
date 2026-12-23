@@ -199,25 +199,37 @@ impl Client {
         }
         market_types::InstrumentMetadata::try_from(command.clone())
             .map_err(|_| ClientError::Invalid)?;
-        self.execute(
-            reqwest::Method::POST,
-            &["api", "v1", "instruments"],
-            &[],
-            Some(self.body(command)?),
-        )
-        .await
+        let response: RegisterInstrument = self
+            .execute(
+                reqwest::Method::POST,
+                &["api", "v1", "instruments"],
+                &[],
+                Some(self.body(command)?),
+            )
+            .await?;
+        if response != *command {
+            return Err(ClientError::Protocol);
+        }
+        Ok(response)
     }
     pub async fn instrument(
         &self,
         id: market_types::InstrumentId,
     ) -> Result<RegisterInstrument, ClientError> {
-        self.execute(
-            reqwest::Method::GET,
-            &["api", "v1", "instruments", &id.to_string()],
-            &[],
-            None,
-        )
-        .await
+        let response: RegisterInstrument = self
+            .execute(
+                reqwest::Method::GET,
+                &["api", "v1", "instruments", &id.to_string()],
+                &[],
+                None,
+            )
+            .await?;
+        let metadata = market_types::InstrumentMetadata::try_from(response.clone())
+            .map_err(|_| ClientError::Protocol)?;
+        if metadata.uuid != id {
+            return Err(ClientError::Protocol);
+        }
+        Ok(response)
     }
     pub async fn instruments(
         &self,
@@ -231,13 +243,22 @@ impl Client {
         if let Some(c) = cursor {
             q.push(("cursor".into(), c.into()));
         }
-        self.execute(
-            reqwest::Method::GET,
-            &["api", "v1", "instruments"],
-            &q,
-            None,
-        )
-        .await
+        let page: Page<RegisterInstrument> = self
+            .execute(
+                reqwest::Method::GET,
+                &["api", "v1", "instruments"],
+                &q,
+                None,
+            )
+            .await?;
+        if page.items.len() > limit || page.next_cursor.as_ref().is_some_and(|c| c.len() > 4096) {
+            return Err(ClientError::Protocol);
+        }
+        for item in &page.items {
+            market_types::InstrumentMetadata::try_from(item.clone())
+                .map_err(|_| ClientError::Protocol)?;
+        }
+        Ok(page)
     }
     pub async fn write_trades(&self, command: &WriteTrades) -> Result<WriteResult, ClientError> {
         command
@@ -252,13 +273,21 @@ impl Client {
                 return Err(ClientError::Limit);
             }
         }
-        self.execute(
-            reqwest::Method::POST,
-            &["api", "v1", "trades"],
-            &[],
-            Some(self.body(command)?),
-        )
-        .await
+        let response: WriteResult = self
+            .execute(
+                reqwest::Method::POST,
+                &["api", "v1", "trades"],
+                &[],
+                Some(self.body(command)?),
+            )
+            .await?;
+        if response.accepted != command.trades.len()
+            || response.rejected != 0
+            || response.durability != "buffered"
+        {
+            return Err(ClientError::Protocol);
+        }
+        Ok(response)
     }
     pub async fn trades(
         &self,
@@ -607,5 +636,84 @@ mod tests {
             client.instruments(1, Some(&"x".repeat(4097))).await,
             Err(ClientError::Invalid)
         ));
+    }
+
+    #[tokio::test]
+    async fn instrument_responses_validate_identity_scales_and_page_bounds() {
+        const GOOD: &str =
+            r#"{"uuid":"019b2a1c-7f10-7000-8000-123456789abc","price_scale":8,"quantity_scale":6}"#;
+        const WRONG: &str =
+            r#"{"uuid":"019b2a1c-7f10-7000-8000-123456789abd","price_scale":8,"quantity_scale":6}"#;
+        const BAD_SCALE: &str = r#"{"uuid":"019b2a1c-7f10-7000-8000-123456789abc","price_scale":19,"quantity_scale":6}"#;
+        let (client, server) = scripted(vec![
+            ("/api/v1/instruments", WRONG),
+            ("/api/v1/instruments", BAD_SCALE),
+            ("/api/v1/instruments/", WRONG),
+            ("/api/v1/instruments/", BAD_SCALE),
+            ("/api/v1/instruments?", r#"{"items":[{"uuid":"invalid","price_scale":8,"quantity_scale":6}],"next_cursor":null}"#),
+            ("/api/v1/instruments?", r#"{"items":[{"uuid":"019b2a1c-7f10-7000-8000-123456789abc","price_scale":8,"quantity_scale":6},{"uuid":"019b2a1c-7f10-7000-8000-123456789abd","price_scale":8,"quantity_scale":6}],"next_cursor":null}"#),
+        ]).await;
+        let registration: RegisterInstrument = serde_json::from_str(GOOD).unwrap();
+        let id = registration.uuid.parse().unwrap();
+        for _ in 0..2 {
+            assert!(matches!(
+                client.register_instrument(&registration).await,
+                Err(ClientError::Protocol)
+            ));
+        }
+        for _ in 0..2 {
+            assert!(matches!(
+                client.instrument(id).await,
+                Err(ClientError::Protocol)
+            ));
+        }
+        for _ in 0..2 {
+            assert!(matches!(
+                client.instruments(1, None).await,
+                Err(ClientError::Protocol)
+            ));
+        }
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn successful_write_acknowledgment_covers_exactly_the_submitted_batch() {
+        let (client, server) = scripted(vec![
+            (
+                "/api/v1/trades",
+                r#"{"accepted":0,"rejected":0,"durability":"buffered"}"#,
+            ),
+            (
+                "/api/v1/trades",
+                r#"{"accepted":2,"rejected":0,"durability":"buffered"}"#,
+            ),
+            (
+                "/api/v1/trades",
+                r#"{"accepted":1,"rejected":1,"durability":"buffered"}"#,
+            ),
+            (
+                "/api/v1/trades",
+                r#"{"accepted":1,"rejected":0,"durability":"durable"}"#,
+            ),
+        ])
+        .await;
+        let command = WriteTrades {
+            instrument_id: "019b2a1c-7f10-7000-8000-123456789abc".into(),
+            trades: vec![TradeRecord {
+                exchange_ts: Decimal(0),
+                receive_ts: Decimal(1),
+                price: Decimal(i64::MIN),
+                quantity: Decimal(1),
+                side: Side::Buy,
+                trade_id: "ą".into(),
+            }],
+        };
+        for _ in 0..4 {
+            assert!(matches!(
+                client.write_trades(&command).await,
+                Err(ClientError::Protocol)
+            ));
+        }
+        server.await.unwrap();
     }
 }

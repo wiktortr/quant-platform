@@ -4,10 +4,12 @@ Technical specification v2.0.
 Status: M8 — single-node Storage Engine MVP implemented locally, including
 non-root Docker/Compose deployment and verified persistent container replacement.
 See [M8 report](docs/milestones/m8.md), [deployment guide](docs/deployment.md),
-[coverage](docs/reports/coverage-m8-2026-12-23.md) and
+[coverage](docs/reports/coverage-final-2026-12-23.md) and
 [measured performance/limitations](benchmarks/results/2026-12-21/report.md).
 REST contracts: [behavior](docs/m6-rest.md), [OpenAPI](docs/openapi.json).
 Hosted CI execution and production capacity certification are not claimed.
+[Final M1–M8 verification](docs/reports/final-verification-2026-12-23.md) records
+follow-up fixes and fresh cross-platform checks.
 
 ## Purpose
 
@@ -219,3 +221,8 @@ Targets remain unmet for some workloads, including 100 instruments, synchronous
 sealing and overlapping segments. Read the [measured report and limitations](benchmarks/results/2026-12-21/report.md)
 before extrapolating capacity. CI runs only the correctness smoke; full measurements
 and diagnostic profiles are described in [benchmarks/README.md](benchmarks/README.md).
+
+Final verification also measured a [10m-row Large variant](benchmarks/results/2026-12-23/report.md)
+with smaller segments, and preserved an incomplete default-size attempt. It passed
+write/read/restart/compression checks but did not meet the initial throughput /
+broad-range latency goals. These measurements do not establish production capacity.

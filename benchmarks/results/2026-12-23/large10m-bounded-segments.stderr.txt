@@ -1,0 +1,29 @@
+MDSE_PID 19921
+MDSE_PHASE ram_probe
+MDSE_PHASE ram_queries
+MDSE_PHASE ingest
+MDSE_PHASE seal
+MDSE_PHASE raw_queries
+MDSE_PHASE reopen_queries
+MDSE_PHASE compression
+MDSE_PHASE compressed_queries
+real 1386.33
+user 316.93
+sys 1042.10
+           282279936  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              106855  page reclaims
+                9713  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+               42555  voluntary context switches
+              958370  involuntary context switches
+       7101917333195  instructions retired
+       2218095306184  cycles elapsed
+           279773856  peak memory footprint

@@ -1,0 +1,13 @@
+# Final verification: Large dataset with one-run-sized segments under the same budget.
+rows = 10000000
+batch = 100000
+instruments = 1
+seed = 42
+ordering = "mixed"
+projection = "ts-price"
+query_rows = 1000
+repeats = 3
+compression_level = 1
+segment_rows = 50000
+reference_memory_mb = 256
+maintenance_timeout_seconds = 600

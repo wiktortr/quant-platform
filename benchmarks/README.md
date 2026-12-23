@@ -61,9 +61,15 @@ Medium (1m), batch 1/100/1000/8192/100000, 1/10/100 instruments, three orderings
 synchronized flush, mmap/positional, three projections, time pruning, overlapping
 segments, raw/compressed/restart reads, Zstd 1/3/6, block 512/8192, mixed load and
 REST. Run a subset with `--cases small-final compression1 mixed rest`.
-`large10m.toml` is an optional unmeasured Large scenario; it is deliberately not
-in the measured campaign. Stress requires explicit larger reference memory and
-resource/time planning. Neither Large nor Stress was measured for this report.
+`large10m.toml` retains the original default-size Large scenario outside the fast
+campaign. Final verification deliberately interrupted that slow attempt after
+507.45 s and preserved the incomplete observation. The separate
+`large10m-bounded-segments.toml` completed all 10m rows with 100000-row batches /
+50000-row segments under the same engine budget. See the [supplementary report](results/2026-12-23/report.md)
+for both attempts, exact differences and unmet targets. It is not a controlled
+speedup comparison. Reproduce the full variant separately with the wrapper's
+`--timeout-seconds 3600`. Stress requires explicit larger reference memory and
+resource/time planning and remains unmeasured.
 
 The RAM probe accepts up to 1000 rows into an isolated buffer, then separately
 measures flush and synchronous sealing; these are single samples. Main ingest

@@ -158,3 +158,16 @@ python3 scripts/m6_smoke.py --schema-python-path /private/tmp/mdse-openapi-valid
 Tests require permission to bind/connect to localhost. Compression/retention
 library examples remain available; M7 benchmarks and M8 deployment are not part
 of M6.
+
+## Final client response validation
+
+The client validates successful registration against the requested UUID/scales,
+checks fetched/listed metadata through the domain rules, and enforces the requested
+instrument-page count and cursor bound. A successful write response must report
+exactly the submitted count, zero rejected rows and `durability="buffered"`.
+Malformed HTTP 200 responses return ClientError::Protocol. They are never retried;
+an invalid write response leaves acceptance uncertain just as other lost or
+untrustworthy acknowledgments do. Server wire contracts/error shapes are unchanged.
+Inline client HTTP tests exercise wrong identities/scales, oversized pages and
+inconsistent acknowledgment counts/durability using scripted local peers. See
+[final verification](reports/final-verification-2026-12-23.md).

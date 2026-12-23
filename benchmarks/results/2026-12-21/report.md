@@ -1,5 +1,9 @@
 # M7 measured benchmark report — 2026-12-21
 
+Historical M7 snapshot. A [supplementary final-verification report](../2026-12-23/report.md)
+records the later completed Large variant and interrupted default-size attempt;
+the original results and limitations below are preserved.
+
 ## Provenance and environment
 
 Baseline engine commit: `35b6a4b143d76cc788e2c79ed23d33684bf04b39` (Completed M6).

@@ -194,3 +194,10 @@ remaining limits; [coverage report](reports/coverage-m8-2026-12-23.md) records b
 independent scopes. Docker reference semantics: [Compose services](https://docs.docker.com/reference/compose-file/services/),
 [volumes](https://docs.docker.com/engine/storage/volumes/) and
 [official Rust images](https://hub.docker.com/_/rust).
+
+Final verification additionally checks smoke-report outcomes with
+`python3 -m unittest scripts.m8_smoke -v`. The JSON status is successful only after
+all verification and cleanup complete. Errors, including a cleanup exception after
+otherwise successful HTTP checks, remain failures in both process outcome and the
+saved report. [Final verification](reports/final-verification-2026-12-23.md) records
+actual normal and injected-failure runs; this does not change server behavior.

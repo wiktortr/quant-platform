@@ -9,6 +9,8 @@ Implementation status: M1, M2, M3, M4, M5, M6, M7 and M8 completed locally; see 
 [M4 report](milestones/m4.md), [M5 report](milestones/m5.md) and
 [M6 report](milestones/m6.md), [M7 report](milestones/m7.md) and [M8 report](milestones/m8.md).
 All prescribed milestones are implemented; hosted CI execution remains to be observed.
+See [final M1–M8 verification](reports/final-verification-2026-12-23.md) for
+follow-up error-handling/client-validation fixes and fresh verification evidence.
 
 ## M1 — Workspace and domain foundation
 

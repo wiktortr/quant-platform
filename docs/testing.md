@@ -210,7 +210,7 @@ Open `target/coverage/unit/html/index.html` or `target/coverage/full/html/index.
 JSON, raw/filtered LCOV and missing-line reports are saved alongside the HTML
 directories. Test modules must remain the final item in the source file; the
 runner rejects code following a test module to avoid excluding production code.
-The [current M8 coverage report](reports/coverage-m8-2026-12-23.md) contains the
+The [current final coverage report](reports/coverage-final-2026-12-23.md) contains the
 actual results, scope, platform differences and remaining gaps. The current
 report measures unique production lines, without function/region/branch totals.
 
@@ -304,3 +304,29 @@ CI now builds the Docker image and executes the deployment smoke in addition to
 Rust gates and benchmark correctness smoke. Separate unit/full LLVM coverage uses
 clean profiles and excludes inline test modules as before. Docker smoke is outside
 LLVM instrumentation. See the [M8 coverage report](reports/coverage-m8-2026-12-23.md).
+
+## 18. Final M1–M8 verification
+
+Four additional inline regressions cover an unknown-instrument seal without
+poisoning owner availability, genuine sealing failure still preventing writes,
+metadata identity/scales/page bounds in SDK responses and exact successful write
+acknowledgments. Three regression functions demonstrably failed before the fixes;
+the genuine-storage-failure case additionally guards against weakening fail-closed
+handling. Production format, API shapes and durability semantics are unchanged.
+
+The [final verification report](reports/final-verification-2026-12-23.md) maps all
+milestones/functional requirements to evidence and records fresh native/Docker,
+OpenAPI/schema, example, benchmark and independent unit/full coverage checks.
+Historical milestone reports remain dated snapshots. Hosted GitHub execution,
+physical power-loss and cold-device performance are distinct from these checks.
+
+The deployment script also has two colocated Python units, run with
+`python3 -m unittest scripts.m8_smoke -v`. Success is published only after both
+verification and cleanup; verification/cleanup exceptions are saved as failed and
+propagated. Real Compose runs reproduced the old misleading JSON success and the
+corrected failed status after an injected post-cleanup exception. CI runs these
+units before building the image. They are outside Rust LLVM coverage totals.
+
+The completed Large variant and deliberately interrupted default-size attempt are
+preserved in the [supplementary benchmark report](../benchmarks/results/2026-12-23/report.md).
+They do not change Rust test counts or inflate coverage counters.

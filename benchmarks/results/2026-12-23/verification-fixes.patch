@@ -1,0 +1,285 @@
+diff --git a/crates/market-client/src/http.rs b/crates/market-client/src/http.rs
+index 2992f85..6d618f9 100644
+--- a/crates/market-client/src/http.rs
++++ b/crates/market-client/src/http.rs
+@@ -199,25 +199,37 @@ impl Client {
+         }
+         market_types::InstrumentMetadata::try_from(command.clone())
+             .map_err(|_| ClientError::Invalid)?;
+-        self.execute(
+-            reqwest::Method::POST,
+-            &["api", "v1", "instruments"],
+-            &[],
+-            Some(self.body(command)?),
+-        )
+-        .await
++        let response: RegisterInstrument = self
++            .execute(
++                reqwest::Method::POST,
++                &["api", "v1", "instruments"],
++                &[],
++                Some(self.body(command)?),
++            )
++            .await?;
++        if response != *command {
++            return Err(ClientError::Protocol);
++        }
++        Ok(response)
+     }
+     pub async fn instrument(
+         &self,
+         id: market_types::InstrumentId,
+     ) -> Result<RegisterInstrument, ClientError> {
+-        self.execute(
+-            reqwest::Method::GET,
+-            &["api", "v1", "instruments", &id.to_string()],
+-            &[],
+-            None,
+-        )
+-        .await
++        let response: RegisterInstrument = self
++            .execute(
++                reqwest::Method::GET,
++                &["api", "v1", "instruments", &id.to_string()],
++                &[],
++                None,
++            )
++            .await?;
++        let metadata = market_types::InstrumentMetadata::try_from(response.clone())
++            .map_err(|_| ClientError::Protocol)?;
++        if metadata.uuid != id {
++            return Err(ClientError::Protocol);
++        }
++        Ok(response)
+     }
+     pub async fn instruments(
+         &self,
+@@ -231,13 +243,22 @@ impl Client {
+         if let Some(c) = cursor {
+             q.push(("cursor".into(), c.into()));
+         }
+-        self.execute(
+-            reqwest::Method::GET,
+-            &["api", "v1", "instruments"],
+-            &q,
+-            None,
+-        )
+-        .await
++        let page: Page<RegisterInstrument> = self
++            .execute(
++                reqwest::Method::GET,
++                &["api", "v1", "instruments"],
++                &q,
++                None,
++            )
++            .await?;
++        if page.items.len() > limit || page.next_cursor.as_ref().is_some_and(|c| c.len() > 4096) {
++            return Err(ClientError::Protocol);
++        }
++        for item in &page.items {
++            market_types::InstrumentMetadata::try_from(item.clone())
++                .map_err(|_| ClientError::Protocol)?;
++        }
++        Ok(page)
+     }
+     pub async fn write_trades(&self, command: &WriteTrades) -> Result<WriteResult, ClientError> {
+         command
+@@ -252,13 +273,21 @@ impl Client {
+                 return Err(ClientError::Limit);
+             }
+         }
+-        self.execute(
+-            reqwest::Method::POST,
+-            &["api", "v1", "trades"],
+-            &[],
+-            Some(self.body(command)?),
+-        )
+-        .await
++        let response: WriteResult = self
++            .execute(
++                reqwest::Method::POST,
++                &["api", "v1", "trades"],
++                &[],
++                Some(self.body(command)?),
++            )
++            .await?;
++        if response.accepted != command.trades.len()
++            || response.rejected != 0
++            || response.durability != "buffered"
++        {
++            return Err(ClientError::Protocol);
++        }
++        Ok(response)
+     }
+     pub async fn trades(
+         &self,
+@@ -608,4 +637,83 @@ mod tests {
+             Err(ClientError::Invalid)
+         ));
+     }
++
++    #[tokio::test]
++    async fn instrument_responses_validate_identity_scales_and_page_bounds() {
++        const GOOD: &str =
++            r#"{"uuid":"019b2a1c-7f10-7000-8000-123456789abc","price_scale":8,"quantity_scale":6}"#;
++        const WRONG: &str =
++            r#"{"uuid":"019b2a1c-7f10-7000-8000-123456789abd","price_scale":8,"quantity_scale":6}"#;
++        const BAD_SCALE: &str = r#"{"uuid":"019b2a1c-7f10-7000-8000-123456789abc","price_scale":19,"quantity_scale":6}"#;
++        let (client, server) = scripted(vec![
++            ("/api/v1/instruments", WRONG),
++            ("/api/v1/instruments", BAD_SCALE),
++            ("/api/v1/instruments/", WRONG),
++            ("/api/v1/instruments/", BAD_SCALE),
++            ("/api/v1/instruments?", r#"{"items":[{"uuid":"invalid","price_scale":8,"quantity_scale":6}],"next_cursor":null}"#),
++            ("/api/v1/instruments?", r#"{"items":[{"uuid":"019b2a1c-7f10-7000-8000-123456789abc","price_scale":8,"quantity_scale":6},{"uuid":"019b2a1c-7f10-7000-8000-123456789abd","price_scale":8,"quantity_scale":6}],"next_cursor":null}"#),
++        ]).await;
++        let registration: RegisterInstrument = serde_json::from_str(GOOD).unwrap();
++        let id = registration.uuid.parse().unwrap();
++        for _ in 0..2 {
++            assert!(matches!(
++                client.register_instrument(&registration).await,
++                Err(ClientError::Protocol)
++            ));
++        }
++        for _ in 0..2 {
++            assert!(matches!(
++                client.instrument(id).await,
++                Err(ClientError::Protocol)
++            ));
++        }
++        for _ in 0..2 {
++            assert!(matches!(
++                client.instruments(1, None).await,
++                Err(ClientError::Protocol)
++            ));
++        }
++        server.await.unwrap();
++    }
++
++    #[tokio::test]
++    async fn successful_write_acknowledgment_covers_exactly_the_submitted_batch() {
++        let (client, server) = scripted(vec![
++            (
++                "/api/v1/trades",
++                r#"{"accepted":0,"rejected":0,"durability":"buffered"}"#,
++            ),
++            (
++                "/api/v1/trades",
++                r#"{"accepted":2,"rejected":0,"durability":"buffered"}"#,
++            ),
++            (
++                "/api/v1/trades",
++                r#"{"accepted":1,"rejected":1,"durability":"buffered"}"#,
++            ),
++            (
++                "/api/v1/trades",
++                r#"{"accepted":1,"rejected":0,"durability":"durable"}"#,
++            ),
++        ])
++        .await;
++        let command = WriteTrades {
++            instrument_id: "019b2a1c-7f10-7000-8000-123456789abc".into(),
++            trades: vec![TradeRecord {
++                exchange_ts: Decimal(0),
++                receive_ts: Decimal(1),
++                price: Decimal(i64::MIN),
++                quantity: Decimal(1),
++                side: Side::Buy,
++                trade_id: "ą".into(),
++            }],
++        };
++        for _ in 0..4 {
++            assert!(matches!(
++                client.write_trades(&command).await,
++                Err(ClientError::Protocol)
++            ));
++        }
++        server.await.unwrap();
++    }
+ }
+diff --git a/crates/market-storage/src/engine.rs b/crates/market-storage/src/engine.rs
+index befebaa..5388f44 100644
+--- a/crates/market-storage/src/engine.rs
++++ b/crates/market-storage/src/engine.rs
+@@ -1455,7 +1455,11 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
+                 }
+                 Command::Seal(id, reply) => {
+                     let result = writer.seal_instrument(id, origin.elapsed());
+-                    if let Err(ref error) = result {
++                    // A missing caller-supplied identity does not indicate damaged
++                    // storage. Preserve availability as for scoped flush requests.
++                    if let Err(ref error) = result
++                        && !matches!(error, StorageError::UnknownInstrument(_))
++                    {
+                         writer.fail(error);
+                     }
+                     let _ = reply.send(result);
+@@ -1648,6 +1652,68 @@ mod tests {
+         assert_eq!(engine.stats().unwrap().buffered_rows, 0);
+         engine.shutdown().unwrap();
+     }
++
++    #[test]
++    fn sealing_unknown_instrument_does_not_disable_registered_writes_or_shutdown() {
++        let root = tempfile::tempdir().unwrap();
++        let config = config(root.path());
++        let engine = StorageEngine::open(config.clone()).unwrap();
++        let metadata = instrument();
++        engine.register_instrument(metadata).unwrap();
++        engine.append_trades(metadata.uuid, &[row(1)]).unwrap();
++        let unknown = "019b2a1c-7f10-7000-8000-000000000001".parse().unwrap();
++        assert!(
++            matches!(engine.seal(unknown), Err(StorageError::UnknownInstrument(id)) if id == unknown)
++        );
++        assert!(engine.stats().unwrap().failure.is_none());
++        engine.append_trades(metadata.uuid, &[row(2)]).unwrap();
++        engine.seal(metadata.uuid).unwrap();
++        engine.shutdown().unwrap();
++        let reopened = StorageEngine::open(config).unwrap();
++        let page = reopened
++            .scan_trades(
++                metadata.uuid,
++                Query {
++                    from: 0,
++                    to: 3,
++                    columns: crate::query::Projection::ALL,
++                    limit: 10,
++                    max_bytes: 4096,
++                    cursor: None,
++                },
++            )
++            .unwrap();
++        assert_eq!(
++            page.rows
++                .iter()
++                .map(|r| r.exchange_ts.unwrap())
++                .collect::<Vec<_>>(),
++            [1, 2]
++        );
++        drop(page);
++        reopened.shutdown().unwrap();
++    }
++
++    #[test]
++    fn sealing_failure_of_registered_instrument_still_disables_writes() {
++        let root = tempfile::tempdir().unwrap();
++        let engine = StorageEngine::open(config(root.path())).unwrap();
++        let metadata = instrument();
++        engine.register_instrument(metadata).unwrap();
++        engine.append_trades(metadata.uuid, &[row(1)]).unwrap();
++        let column = root.path().join(format!(
++            "datasets/trades/layout_v1/{}/1970-01-01T00-00-00Z/000001/gen_000001/price.col",
++            metadata.uuid
++        ));
++        fs::remove_file(column).unwrap();
++        assert!(engine.seal(metadata.uuid).is_err());
++        assert!(engine.stats().unwrap().failure.is_some());
++        assert!(matches!(
++            engine.append_trades(metadata.uuid, &[row(2)]),
++            Err(StorageError::Unavailable)
++        ));
++        assert!(engine.shutdown().is_err());
++    }
+     #[test]
+     fn deterministic_scheduler_rotates_by_rows_age_and_buffer_pressure() {
+         let root = tempfile::tempdir().unwrap();

@@ -1,0 +1,1 @@
+{"status": "regression verified", "cases": [{"source": "baseline", "exception_propagated": true, "saved_status": "ok", "temporary_project_removed_before_failure": true}, {"source": "fixed", "exception_propagated": true, "saved_status": "failed", "temporary_project_removed_before_failure": true}]}

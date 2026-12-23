@@ -1,0 +1,17 @@
+{
+  "disposition": "intentionally interrupted by verifier; incomplete workload, not an engine failure conclusion",
+  "actual_wrapper_exit_code": -15,
+  "actual_wall_seconds": 507.45,
+  "wrapper_timeout_reached": false,
+  "last_metadata_observation": {
+    "at_utc": "2026-12-23T11:11:15Z",
+    "selected_committed_rows": 1694503,
+    "sealed_segments": 1,
+    "active_segments": 1,
+    "note": "sum of observed CURRENT-selected metadata prefixes, not an atomic engine query snapshot or a validation of all rows"
+  },
+  "reason": "long synchronous external sealing; verifier projected the original complete scenario could exceed the chosen one-hour run budget",
+  "replacement_scenario": "large10m-bounded-segments.toml; same 10m generated rows/seed and 256 MiB engine budget, different batch/segment sizing",
+  "complete_benchmark_result": false,
+  "temporary_data_cleanup": "wrapper removed its disposable data root after the process stopped"
+}
