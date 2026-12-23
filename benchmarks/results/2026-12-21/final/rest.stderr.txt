@@ -1,0 +1,21 @@
+MDSE_PID 63096
+real 7.77
+user 1.35
+sys 5.68
+            12042240  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                 935  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                 218  messages sent
+                1221  messages received
+                   0  signals received
+                 721  voluntary context switches
+                2799  involuntary context switches
+        124361180234  instructions retired
+         30059982661  cycles elapsed
+             7963032  peak memory footprint

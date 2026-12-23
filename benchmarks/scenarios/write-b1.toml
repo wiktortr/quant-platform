@@ -1,0 +1,10 @@
+rows = 100000
+batch = 1
+instruments = 1
+seed = 42
+ordering = "mixed"
+projection = "ts-price"
+query_rows = 1000
+repeats = 5
+compression_level = 0
+mode = "write"

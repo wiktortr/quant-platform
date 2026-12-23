@@ -1,0 +1,9 @@
+rows = 100000
+batch = 1000
+instruments = 1
+seed = 42
+ordering = "mixed"
+projection = "all"
+query_rows = 1000
+repeats = 5
+compression_level = 1

@@ -1,0 +1,736 @@
+diff --git a/crates/market-storage/src/compression.rs b/crates/market-storage/src/compression.rs
+index 0e3af65..ccdf20b 100644
+--- a/crates/market-storage/src/compression.rs
++++ b/crates/market-storage/src/compression.rs
+@@ -304,7 +304,7 @@ pub(crate) struct FrameReader {
+     logical: u64,
+     limit: usize,
+     budget: Arc<MemoryBudget>,
+-    cached: Option<(u64, Vec<u8>, Reservation)>,
++    cached: Option<(u64, u64, Vec<u8>, Reservation)>,
+ }
+ impl FrameReader {
+     pub(crate) fn mapped_opens(&self) -> u64 {
+@@ -379,6 +379,22 @@ impl FrameReader {
+             .checked_add(output.len() as u64)
+             .filter(|n| *n <= self.logical)
+             .ok_or(StorageError::Corrupt("decoded read outside prefix"))?;
++        // A verified decoded frame already has a trusted logical range. Reusing
++        // that range avoids scanning compression.idx again for every small read.
++        if let Some((_, base, raw, _)) = &self.cached
++            && start >= *base
++            && base
++                .checked_add(raw.len() as u64)
++                .is_some_and(|last| end <= last)
++        {
++            let a = usize::try_from(start - *base).map_err(|_| StorageError::Overflow)?;
++            let b = a.checked_add(output.len()).ok_or(StorageError::Overflow)?;
++            output.copy_from_slice(
++                raw.get(a..b)
++                    .ok_or(StorageError::Corrupt("decoded cached range"))?,
++            );
++            return Ok(());
++        }
+         let mut base = 0u64;
+         let mut copied = 0usize;
+         for number in 0..self.blocks {
+@@ -387,7 +403,7 @@ impl FrameReader {
+                 .checked_add(u64::from(entry.decoded))
+                 .ok_or(StorageError::Overflow)?;
+             if base < end && next > start {
+-                if self.cached.as_ref().is_none_or(|(n, _, _)| *n != number) {
++                if self.cached.as_ref().is_none_or(|(n, _, _, _)| *n != number) {
+                     self.cached = None;
+                     if entry.decoded as usize > self.limit {
+                         return Err(StorageError::Limit("decoded block exceeds limit"));
+@@ -414,11 +430,11 @@ impl FrameReader {
+                     if decoder.decompress_to_buffer(&frame, &mut raw[..])? != raw.len() {
+                         return Err(StorageError::Corrupt("decoded frame length mismatch"));
+                     }
+-                    self.cached = Some((number, raw, permit));
++                    self.cached = Some((number, base, raw, permit));
+                 }
+                 let a = start.max(base) - base;
+                 let b = end.min(next) - base;
+-                let raw = &self.cached.as_ref().ok_or(StorageError::Overflow)?.1;
++                let raw = &self.cached.as_ref().ok_or(StorageError::Overflow)?.2;
+                 let part = raw
+                     .get(a as usize..b as usize)
+                     .ok_or(StorageError::Corrupt("decoded frame range"))?;
+@@ -833,4 +849,43 @@ mod tests {
+         ));
+         assert_eq!(fs::read(segment.join("CURRENT")).unwrap(), current);
+     }
++    #[test]
++    fn verified_frame_cache_serves_in_frame_reads_without_index_io_and_checks_boundaries() {
++        let (_root, source, metadata) = fixture();
++        let budget = MemoryBudget::new(32 * 1_048_576);
++        let (directory, compressed) = compressed(&source, &metadata, &budget);
++        let resources = Resources::with_budget(64, 1, Arc::clone(&budget), false, 16);
++        let owner = Arc::new(File::open(&directory).unwrap());
++        let mut column = resources
++            .logical(
++                &directory,
++                &compressed,
++                "exchange_ts.col",
++                32,
++                owner,
++                Arc::new(()),
++                block_bound(&compressed, 256).unwrap(),
++            )
++            .unwrap();
++        let ColumnRead::Compressed(reader) = &mut column else {
++            panic!("expected compressed reader")
++        };
++        let mut first = [0; 8];
++        reader.read(0, &mut first).unwrap();
++        assert_eq!(i64::from_le_bytes(first), 1);
++        // Make further index access fail: same-frame trusted bytes must still be
++        // readable, while crossing into another frame must attempt validated I/O.
++        if let ColumnRead::Positional { prefix, .. } = &mut *reader.index {
++            *prefix = 0;
++        } else {
++            panic!("expected positional index");
++        }
++        let mut second = [0; 8];
++        reader.read(8, &mut second).unwrap();
++        assert_eq!(first, second);
++        assert!(reader.read(16, &mut second).is_err());
++        assert!(reader.read(32, &mut second).is_err());
++        drop(column);
++        assert_eq!(budget.used(), 0);
++    }
+ }
+diff --git a/crates/market-storage/src/query.rs b/crates/market-storage/src/query.rs
+index 4a514c5..3acc847 100644
+--- a/crates/market-storage/src/query.rs
++++ b/crates/market-storage/src/query.rs
+@@ -216,14 +216,6 @@ fn open(
+     }
+     Ok(read)
+ }
+-fn offset(read: &mut ColumnRead, row: u64) -> Result<u64> {
+-    let mut bytes = [0u8; 8];
+-    read.read(
+-        row.checked_mul(8).ok_or(StorageError::Overflow)?,
+-        &mut bytes,
+-    )?;
+-    Ok(u64::from_le_bytes(bytes))
+-}
+ fn crc_value(bytes: &[u8; 32], column: usize) -> Result<u32> {
+     Ok(u32::from_le_bytes(
+         bytes[column * 4..column * 4 + 4]
+@@ -426,19 +418,30 @@ impl TradeSnapshot {
+                         "integrity reserved bytes are nonzero",
+                     ));
+                 }
+-                if timestamps.crc(
++                // One bounded timestamp block replaces a CRC pass followed by
++                // per-row positional seeks/reads. The same bytes are verified and used.
++                let size = usize::try_from(
++                    u64::from(block.count)
++                        .checked_mul(8)
++                        .ok_or(StorageError::Overflow)?,
++                )
++                .map_err(|_| StorageError::Overflow)?;
++                let _timestamp_memory = self.budget.reserve(size)?;
++                let mut values = reserve_vec(size)?;
++                values.resize(size, 0);
++                timestamps.read(
+                     block.start.checked_mul(8).ok_or(StorageError::Overflow)?,
+-                    u64::from(block.count) * 8,
+-                )? != crc_value(&bytes, 0)?
+-                {
++                    &mut values,
++                )?;
++                if crc32fast::hash(&values) != crc_value(&bytes, 0)? {
+                     return Err(StorageError::Corrupt("timestamp checksum mismatch"));
+                 }
+-                for row in block.start..end {
+-                    let mut value = [0u8; 8];
+-                    timestamps.read(
+-                        row.checked_mul(8).ok_or(StorageError::Overflow)?,
+-                        &mut value,
+-                    )?;
++                for (local, chunk) in values.as_chunks::<8>().0.iter().enumerate() {
++                    let row = block
++                        .start
++                        .checked_add(local as u64)
++                        .ok_or(StorageError::Overflow)?;
++                    let value = *chunk;
+                     let timestamp = i64::from_le_bytes(value);
+                     if query.from <= timestamp && timestamp < query.to {
+                         offer(Candidate {
+@@ -481,6 +484,7 @@ impl TradeSnapshot {
+         let mut bytes = 1024usize;
+         let mut last = None;
+         let mut more = false;
++        let mut cached: Option<ProjectedBlock> = None;
+         for candidate in candidates {
+             if result.len() == query.limit {
+                 more = true;
+@@ -495,14 +499,23 @@ impl TradeSnapshot {
+                     row,
+                     block,
+                     descriptor,
+-                } => self.project_disk(
+-                    &self.generations[generation],
+-                    row,
+-                    block,
+-                    descriptor,
+-                    query.columns,
+-                    &mut diagnostics,
+-                )?,
++                } => {
++                    if cached.as_ref().is_none_or(|c| c.key != (generation, block)) {
++                        // Drop the previous block before reserving its replacement.
++                        drop(cached.take());
++                        cached = Some(self.projected_block(
++                            generation,
++                            block,
++                            descriptor,
++                            query.columns,
++                            &mut diagnostics,
++                        )?);
++                    }
++                    cached
++                        .as_ref()
++                        .ok_or(StorageError::Corrupt("missing projection cache"))?
++                        .row(row, query.columns, self.max_id)?
++                }
+             };
+             let next = bytes
+                 .checked_add(projected.estimated_bytes()?)
+@@ -537,15 +550,18 @@ impl TradeSnapshot {
+             _memory: memory,
+         })
+     }
+-    fn project_disk(
++    fn projected_block(
+         &self,
+-        generation: &Generation,
+-        row: u64,
+-        block_number: u64,
++        generation_index: usize,
++        number: u64,
+         block: TimeBlock,
+         projection: Projection,
+         diagnostics: &mut QueryDiagnostics,
+-    ) -> Result<ProjectedTrade> {
++    ) -> Result<ProjectedBlock> {
++        let generation = self
++            .generations
++            .get(generation_index)
++            .ok_or(StorageError::Corrupt("invalid projection source"))?;
+         let mut checks = open(
+             generation,
+             "integrity.idx",
+@@ -554,113 +570,241 @@ impl TradeSnapshot {
+             diagnostics,
+             self.max_id,
+         )?;
+-        let mut expected = [0u8; 32];
++        let mut expected = [0; 32];
+         checks.read(
+-            block_number.checked_mul(32).ok_or(StorageError::Overflow)?,
++            number.checked_mul(32).ok_or(StorageError::Overflow)?,
+             &mut expected,
+         )?;
+         drop(checks);
++        if expected[28..] != [0; 4] {
++            return Err(StorageError::Corrupt(
++                "integrity reserved bytes are nonzero",
++            ));
++        }
++        let mut offsets = Vec::new();
++        let mut offset_memory = None;
++        let mut payload_start = 0;
++        let mut payload_size = 0;
++        if projection.contains(Column::TradeId) {
++            let size = usize::try_from(
++                (u64::from(block.count) + 1)
++                    .checked_mul(8)
++                    .ok_or(StorageError::Overflow)?,
++            )
++            .map_err(|_| StorageError::Overflow)?;
++            offset_memory = Some(self.budget.reserve(size)?);
++            offsets = reserve_vec(size)?;
++            offsets.resize(size, 0);
++            let mut reader = open(
++                generation,
++                "trade_id.offsets",
++                generation.metadata.trade_id_offsets.data_bytes,
++                &self.resources,
++                diagnostics,
++                self.max_id,
++            )?;
++            reader.read(
++                block.start.checked_mul(8).ok_or(StorageError::Overflow)?,
++                &mut offsets,
++            )?;
++            if crc32fast::hash(&offsets) != crc_value(&expected, 6)? {
++                return Err(StorageError::Corrupt("ID offset checksum mismatch"));
++            }
++            let (start, size) = validate_block_offsets(
++                &offsets,
++                self.max_id,
++                generation.metadata.columns["trade_id"].original_bytes,
++            )?;
++            payload_start = start;
++            payload_size = size;
++        }
++        let mut total = 512usize;
++        for (number, _) in COLUMN_NAMES.iter().enumerate() {
++            if projection.contains(COLUMNS[number]) {
++                let size = if number == 5 {
++                    payload_size
++                } else {
++                    u64::from(block.count) * if number == 4 { 1 } else { 8 }
++                };
++                total = total
++                    .checked_add(usize::try_from(size).map_err(|_| StorageError::Overflow)?)
++                    .ok_or(StorageError::Overflow)?;
++            }
++        }
++        let memory = self.budget.reserve(total)?;
++        let mut data: [Vec<u8>; 6] = std::array::from_fn(|_| Vec::new());
++        for (number, name) in COLUMN_NAMES.iter().enumerate() {
++            if !projection.contains(COLUMNS[number]) {
++                continue;
++            }
++            let (start, size) = if number == 5 {
++                (payload_start, payload_size)
++            } else {
++                let width = if number == 4 { 1 } else { 8 };
++                (
++                    block
++                        .start
++                        .checked_mul(width)
++                        .ok_or(StorageError::Overflow)?,
++                    u64::from(block.count) * width,
++                )
++            };
++            let size = usize::try_from(size).map_err(|_| StorageError::Overflow)?;
++            data[number] = reserve_vec(size)?;
++            data[number].resize(size, 0);
++            let mut reader = open(
++                generation,
++                &format!("{name}.col"),
++                generation.metadata.columns[*name].original_bytes,
++                &self.resources,
++                diagnostics,
++                self.max_id,
++            )?;
++            reader.read(start, &mut data[number])?;
++            if crc32fast::hash(&data[number]) != crc_value(&expected, number)? {
++                return Err(StorageError::Corrupt("selected column checksum mismatch"));
++            }
++        }
++        Ok(ProjectedBlock {
++            key: (generation_index, number),
++            first: block.start,
++            count: u64::from(block.count),
++            data,
++            offsets,
++            payload_start,
++            _memory: memory,
++            _offset_memory: offset_memory,
++        })
++    }
++}
++const COLUMN_NAMES: [&str; 6] = [
++    "exchange_ts",
++    "receive_ts",
++    "price",
++    "quantity",
++    "side",
++    "trade_id",
++];
++const COLUMNS: [Column; 6] = [
++    Column::ExchangeTs,
++    Column::ReceiveTs,
++    Column::Price,
++    Column::Quantity,
++    Column::Side,
++    Column::TradeId,
++];
++fn block_offset(bytes: &[u8], row: usize) -> Result<u64> {
++    let start = row.checked_mul(8).ok_or(StorageError::Overflow)?;
++    let end = start.checked_add(8).ok_or(StorageError::Overflow)?;
++    Ok(u64::from_le_bytes(
++        bytes
++            .get(start..end)
++            .ok_or(StorageError::Corrupt("ID offset outside cached block"))?
++            .try_into()
++            .map_err(|_| StorageError::Overflow)?,
++    ))
++}
++fn validate_block_offsets(bytes: &[u8], max_id: usize, prefix: u64) -> Result<(u64, u64)> {
++    if bytes.len() < 16 || !bytes.len().is_multiple_of(8) {
++        return Err(StorageError::Corrupt("invalid cached offset width"));
++    }
++    let first = block_offset(bytes, 0)?;
++    let mut previous = first;
++    for i in 1..bytes.len() / 8 {
++        let end = block_offset(bytes, i)?;
++        if end
++            .checked_sub(previous)
++            .is_none_or(|n| n == 0 || n > max_id as u64)
++            || end > prefix
++        {
++            return Err(StorageError::Corrupt("invalid cached ID offset range"));
++        }
++        previous = end;
++    }
++    Ok((
++        first,
++        previous.checked_sub(first).ok_or(StorageError::Overflow)?,
++    ))
++}
++struct ProjectedBlock {
++    key: (usize, u64),
++    first: u64,
++    count: u64,
++    data: [Vec<u8>; 6],
++    offsets: Vec<u8>,
++    payload_start: u64,
++    _memory: Reservation,
++    _offset_memory: Option<Reservation>,
++}
++impl ProjectedBlock {
++    fn row(&self, row: u64, projection: Projection, max_id: usize) -> Result<ProjectedTrade> {
++        let local = usize::try_from(
++            row.checked_sub(self.first)
++                .filter(|n| *n < self.count)
++                .ok_or(StorageError::Corrupt("row outside projection cache"))?,
++        )
++        .map_err(|_| StorageError::Overflow)?;
+         let mut result = ProjectedTrade::default();
+-        for (column, name) in [
+-            (Column::ExchangeTs, "exchange_ts"),
+-            (Column::ReceiveTs, "receive_ts"),
+-            (Column::Price, "price"),
+-            (Column::Quantity, "quantity"),
+-            (Column::Side, "side"),
+-            (Column::TradeId, "trade_id"),
+-        ] {
++        for (number, column) in COLUMNS.into_iter().enumerate() {
+             if !projection.contains(column) {
+                 continue;
+             }
+             if column == Column::TradeId {
+-                let mut offsets = open(
+-                    generation,
+-                    "trade_id.offsets",
+-                    generation.metadata.trade_id_offsets.data_bytes,
+-                    &self.resources,
+-                    diagnostics,
+-                    self.max_id,
+-                )?;
+-                let end_row = block
+-                    .start
+-                    .checked_add(u64::from(block.count))
+-                    .ok_or(StorageError::Overflow)?;
+-                let start = offset(&mut offsets, block.start)?;
+-                let end = offset(&mut offsets, end_row)?;
+-                let length = end
+-                    .checked_sub(start)
+-                    .ok_or(StorageError::Corrupt("ID block offsets decrease"))?;
+-                let offset_start = block.start.checked_mul(8).ok_or(StorageError::Overflow)?;
+-                if offsets.crc(offset_start, (u64::from(block.count) + 1) * 8)?
+-                    != crc_value(&expected, 6)?
+-                {
+-                    return Err(StorageError::Corrupt("ID offset checksum mismatch"));
+-                }
+-                let a = offset(&mut offsets, row)?;
+-                let b = offset(
+-                    &mut offsets,
+-                    row.checked_add(1).ok_or(StorageError::Overflow)?,
++                let a = block_offset(&self.offsets, local)?;
++                let b = block_offset(
++                    &self.offsets,
++                    local.checked_add(1).ok_or(StorageError::Overflow)?,
+                 )?;
+-                drop(offsets);
+-                let size = b
++                let length = b
+                     .checked_sub(a)
+-                    .filter(|n| *n > 0 && *n <= self.max_id as u64)
++                    .filter(|n| *n > 0 && *n <= max_id as u64)
+                     .ok_or(StorageError::Corrupt("ID length outside configured bound"))?;
+-                let mut payload = open(
+-                    generation,
+-                    "trade_id.col",
+-                    generation.metadata.columns["trade_id"].original_bytes,
+-                    &self.resources,
+-                    diagnostics,
+-                    self.max_id,
+-                )?;
+-                if payload.crc(start, length)? != crc_value(&expected, 5)? {
+-                    return Err(StorageError::Corrupt("ID payload checksum mismatch"));
+-                }
+-                let mut value = reserve_vec(size as usize)?;
+-                value.resize(size as usize, 0);
+-                payload.read(a, &mut value)?;
+-                result.trade_id = Some(
+-                    String::from_utf8(value)
+-                        .map_err(|_| StorageError::Corrupt("ID is not UTF-8"))?,
+-                );
+-            } else {
+-                let width = if column == Column::Side { 1u64 } else { 8 };
+-                let mut read = open(
+-                    generation,
+-                    &format!("{name}.col"),
+-                    generation.metadata.columns[name].original_bytes,
+-                    &self.resources,
+-                    diagnostics,
+-                    self.max_id,
+-                )?;
+-                let start = block
+-                    .start
+-                    .checked_mul(width)
++                let start = usize::try_from(
++                    a.checked_sub(self.payload_start)
++                        .ok_or(StorageError::Corrupt("ID before cached payload"))?,
++                )
++                .map_err(|_| StorageError::Overflow)?;
++                let end = start
++                    .checked_add(usize::try_from(length).map_err(|_| StorageError::Overflow)?)
+                     .ok_or(StorageError::Overflow)?;
+-                if read.crc(start, u64::from(block.count) * width)?
+-                    != crc_value(&expected, column as usize)?
+-                {
+-                    return Err(StorageError::Corrupt("selected column checksum mismatch"));
++                let text = std::str::from_utf8(
++                    self.data[5]
++                        .get(start..end)
++                        .ok_or(StorageError::Corrupt("ID outside cached payload"))?,
++                )
++                .map_err(|_| StorageError::Corrupt("ID is not UTF-8"))?;
++                let mut id = String::new();
++                id.try_reserve_exact(text.len())
++                    .map_err(|_| StorageError::Allocation)?;
++                id.push_str(text);
++                result.trade_id = Some(id);
++            } else {
++                let width = if column == Column::Side { 1 } else { 8 };
++                let start = local.checked_mul(width).ok_or(StorageError::Overflow)?;
++                let end = start.checked_add(width).ok_or(StorageError::Overflow)?;
++                let bytes = self.data[number]
++                    .get(start..end)
++                    .ok_or(StorageError::Corrupt("value outside cached column"))?;
++                if column == Column::Side {
++                    result.side = Some(TradeSide::try_from(bytes[0])?);
++                    continue;
+                 }
+-                let mut value = [0u8; 8];
+-                read.read(
+-                    row.checked_mul(width).ok_or(StorageError::Overflow)?,
+-                    &mut value[..width as usize],
+-                )?;
+-                let number = i64::from_le_bytes(value);
++                let value = i64::from_le_bytes(
++                    bytes
++                        .try_into()
++                        .map_err(|_| StorageError::Corrupt("cached integer width"))?,
++                );
+                 match column {
+-                    Column::ExchangeTs => result.exchange_ts = Some(number),
+-                    Column::ReceiveTs => result.receive_ts = Some(number),
+-                    Column::Price => result.price = Some(number),
++                    Column::ExchangeTs => result.exchange_ts = Some(value),
++                    Column::ReceiveTs => result.receive_ts = Some(value),
++                    Column::Price => result.price = Some(value),
+                     Column::Quantity => {
+-                        if number <= 0 {
++                        if value <= 0 {
+                             return Err(StorageError::Corrupt("nonpositive quantity"));
+                         }
+-                        result.quantity = Some(number);
++                        result.quantity = Some(value);
+                     }
+-                    Column::Side => result.side = Some(TradeSide::try_from(value[0])?),
+-                    Column::TradeId => {}
++                    _ => {}
+                 }
+             }
+         }
+@@ -745,4 +889,178 @@ mod tests {
+         assert_eq!(row.exchange_ts, None);
+         assert!(row.estimated_bytes().unwrap() >= row.trade_id.as_ref().unwrap().len() * 6);
+     }
++    #[test]
++    fn cached_global_offsets_reject_overflow_decreasing_empty_and_oversized_ids() {
++        let encode = |values: &[u64]| {
++            values
++                .iter()
++                .flat_map(|v| v.to_le_bytes())
++                .collect::<Vec<_>>()
++        };
++        assert_eq!(
++            validate_block_offsets(&encode(&[10, 12, 16]), 4, 16).unwrap(),
++            (10, 6)
++        );
++        for (values, bound) in [
++            (vec![10, 9], 20),
++            (vec![10, 10], 20),
++            (vec![0, 5], 20),
++            (vec![10, 14], 13),
++            (vec![u64::MAX, 0], u64::MAX),
++        ] {
++            assert!(validate_block_offsets(&encode(&values), 4, bound).is_err());
++        }
++        assert!(validate_block_offsets(&[0; 8], 4, 20).is_err());
++        assert!(validate_block_offsets(&[0; 17], 4, 20).is_err());
++    }
++    #[test]
++    fn cached_rows_preserve_extremes_projection_utf8_and_release_reservations() {
++        let budget = MemoryBudget::new(1024);
++        let mut data: [Vec<u8>; 6] = std::array::from_fn(|_| Vec::new());
++        for (n, values) in [
++            (0, [i64::MIN, i64::MAX]),
++            (1, [0, -1]),
++            (2, [i64::MIN, i64::MAX]),
++            (3, [1, i64::MAX]),
++        ] {
++            data[n] = values.into_iter().flat_map(i64::to_le_bytes).collect();
++        }
++        data[4] = vec![0, 2];
++        data[5] = "ąX".as_bytes().to_vec();
++        let mut block = ProjectedBlock {
++            key: (0, 1),
++            first: 100,
++            count: 2,
++            data,
++            offsets: [10u64, 12, 13]
++                .into_iter()
++                .flat_map(u64::to_le_bytes)
++                .collect(),
++            payload_start: 10,
++            _memory: budget.reserve(512).unwrap(),
++            _offset_memory: None,
++        };
++        let first = block.row(100, Projection::ALL, 256).unwrap();
++        assert_eq!(first.price, Some(i64::MIN));
++        assert_eq!(first.trade_id.as_deref(), Some("ą"));
++        let second = block.row(101, Projection::ALL, 256).unwrap();
++        assert_eq!(second.quantity, Some(i64::MAX));
++        assert_eq!(second.side, Some(TradeSide::Unknown));
++        let price = block
++            .row(100, Projection::new(&[Column::Price]).unwrap(), 256)
++            .unwrap();
++        assert_eq!(price.trade_id, None);
++        assert!(block.row(99, Projection::ALL, 256).is_err());
++        assert!(block.row(102, Projection::ALL, 256).is_err());
++        block.data[3][..8].copy_from_slice(&0i64.to_le_bytes());
++        assert!(
++            block
++                .row(100, Projection::new(&[Column::Quantity]).unwrap(), 256)
++                .is_err()
++        );
++        block.data[5][0] = 0xff;
++        assert!(
++            block
++                .row(100, Projection::new(&[Column::TradeId]).unwrap(), 256)
++                .is_err()
++        );
++        drop(block);
++        assert_eq!(budget.used(), 0);
++    }
++    #[test]
++    fn projection_cache_is_block_bounded_per_scan_and_rechecks_later_queries() {
++        #[derive(serde::Deserialize)]
++        struct Defaults {
++            storage: crate::StorageConfig,
++            datasets: Datasets,
++        }
++        #[derive(serde::Deserialize)]
++        struct Datasets {
++            trades: crate::TradesConfig,
++        }
++        let root = tempfile::tempdir().unwrap();
++        let defaults: Defaults =
++            toml::from_str(include_str!("../../../configs/default.toml")).unwrap();
++        let mut config = crate::EngineConfig {
++            storage: defaults.storage,
++            trades: defaults.datasets.trades,
++            max_batch_rows: 1000,
++            queue_capacity: 8,
++        };
++        config.storage.data_dir = root.path().to_str().unwrap().into();
++        config.storage.memory_budget_mb = 32;
++        config.storage.maintenance_memory_reserve_mb = 12;
++        config.storage.max_active_buffers = 2;
++        config.trades.compression.enabled = false;
++        config.trades.retention.enabled = false;
++        config.trades.segment.block_rows = 128;
++        config.trades.buffer.max_rows = 256;
++        config.trades.buffer.max_size_mb = 1;
++        let engine = crate::StorageEngine::open(config).unwrap();
++        let id = "019b2a1c-7f10-7000-8000-123456789abc".parse().unwrap();
++        engine
++            .register_instrument(market_types::InstrumentMetadata {
++                uuid: id,
++                price_scale: market_types::Scale::new(0).unwrap(),
++                quantity_scale: market_types::Scale::new(0).unwrap(),
++            })
++            .unwrap();
++        let rows = (0..256)
++            .map(|i| {
++                Trade::new(
++                    market_types::Timestamp(i),
++                    market_types::Timestamp(-i),
++                    market_types::FixedPoint(i),
++                    market_types::FixedPoint(1),
++                    TradeSide::Buy,
++                    format!("{i:0200}"),
++                    256,
++                )
++                .unwrap()
++            })
++            .collect::<Vec<_>>();
++        engine.append_trades(id, &rows).unwrap();
++        engine.seal(id).unwrap();
++        let mut query = Query {
++            from: 0,
++            to: 256,
++            columns: Projection::ALL,
++            limit: 128,
++            max_bytes: 1_048_576,
++            cursor: None,
++        };
++        let page = engine.scan_trades(id, query.clone()).unwrap();
++        assert_eq!(page.rows.len(), 128);
++        assert!(page.diagnostics.mapped_opens <= 16);
++        drop(page);
++        let stats = engine.stats().unwrap();
++        let available = stats.foreground_limit_bytes
++            - (stats.managed_memory_bytes - stats.maintenance_reserved_bytes)
++            - 2 * 65_536;
++        let hold = engine.reserve_memory(available - 40_960).unwrap();
++        query.limit = 1;
++        assert!(matches!(
++            engine.scan_trades(id, query.clone()),
++            Err(StorageError::Limit(_))
++        ));
++        drop(hold);
++        query.limit = 256;
++        let page = engine.scan_trades(id, query.clone()).unwrap();
++        assert_eq!(page.rows.last().unwrap().price, Some(255));
++        assert!(page.diagnostics.mapped_opens <= 24);
++        drop(page);
++        let segment = root.path().join(format!(
++            "datasets/trades/layout_v1/{id}/1970-01-01T00-00-00Z/000001"
++        ));
++        let selected = std::fs::read_to_string(segment.join("CURRENT")).unwrap();
++        let price = segment.join(selected.trim()).join("price.col");
++        let mut bytes = std::fs::read(&price).unwrap();
++        bytes[0] ^= 1;
++        std::fs::write(price, bytes).unwrap();
++        assert!(matches!(
++            engine.scan_trades(id, query),
++            Err(StorageError::Corrupt(_))
++        ));
++        engine.shutdown().unwrap();
++    }
+ }

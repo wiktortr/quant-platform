@@ -210,7 +210,7 @@ Open `target/coverage/unit/html/index.html` or `target/coverage/full/html/index.
 JSON, raw/filtered LCOV and missing-line reports are saved alongside the HTML
 directories. Test modules must remain the final item in the source file; the
 runner rejects code following a test module to avoid excluding production code.
-The [current M6 coverage report](reports/coverage-m6-2026-12-21.md) contains the
+The [current M7 coverage report](reports/coverage-m7-2026-12-21.md) contains the
 actual results, scope, platform differences and remaining gaps. The current
 report measures unique production lines, without function/region/branch totals.
 
@@ -268,3 +268,19 @@ real-CLI/SIGTERM check. [M6 runtime documentation](m6-rest.md) includes the opti
 OpenAPI 3.1 validator setup used for actual response-schema checks. Both unit-only
 and complete coverage now require localhost socket permission. Hosted CI discovers
 these tests; Docker validation remains M8. See the [M6 report](milestones/m6.md).
+
+## 16. M7 verification
+
+Inline query/compression units verify charged block reuse, exact projected values,
+corruption rechecks, malformed offsets/frame ranges and scarce-budget lease release.
+Inline market-bench units exercise deterministic generation, bounded statistics/
+configuration, stable reference checking, raw/compressed/reopen, bounded concurrent
+writes and loopback REST paging/shutdown. The final workspace run passes 189 tests,
+including 137 library units; both independently cleaned coverage scopes pass.
+
+CI runs `cargo run -p market-bench --release --locked -- --config
+benchmarks/scenarios/smoke.toml` as a correctness smoke without timing thresholds.
+The [measured 23-case campaign](../benchmarks/results/2026-12-21/report.md) is separate
+from instrumentation and validates every returned field, rather than inflating
+coverage with performance runs. Reproduction, options, boundaries and unmeasured
+cases are in [benchmarks/README.md](../benchmarks/README.md). See the [M7 report](milestones/m7.md).

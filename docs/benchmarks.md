@@ -146,3 +146,22 @@ Include:
 
 Store actual results under benchmarks/results/.
 Update the README with reproducible commands.
+
+## 9. Implemented M7 experiments
+
+The [release runner](../benchmarks/README.md) implements deterministic seeded
+bounded storage-library workloads, a separate REST path and serial OS resource
+capture. The [actual report](../benchmarks/results/2026-12-21/report.md) contains
+23 final Small/Medium cases, baseline/intermediate measurements, samples, exact
+configuration and explicit target misses. Every returned field is reference-checked.
+CI uses only the small correctness smoke; there is no machine-independent timing
+threshold. [ADR 0014](decisions/0014-m7-bounded-read-reuse.md) records measured,
+bounded query/frame reuse without format/API/publication changes.
+
+The matrices above remain the broader experiment specification. This local report
+does not claim an exhaustive cross-product: Large/Stress, long sustained saturation,
+true cold-cache, physical device I/O bandwidth/bytes, remote network and Linux
+hardware execution remain unmeasured. Configured managed leases, process-wide RSS,
+logical file lengths and OS block counters have different scopes, documented in
+the runner/report. Initial goals remain hypotheses; deviations, stack evidence and
+proposed bounded next experiments are part of the report rather than hidden.

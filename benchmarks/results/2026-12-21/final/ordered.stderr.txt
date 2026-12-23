@@ -1,0 +1,27 @@
+MDSE_PID 58783
+MDSE_PHASE ram_probe
+MDSE_PHASE ram_queries
+MDSE_PHASE ingest
+MDSE_PHASE seal
+MDSE_PHASE raw_queries
+MDSE_PHASE reopen_queries
+real 8.36
+user 1.44
+sys 6.14
+            10108928  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                1512  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 750  voluntary context switches
+                1184  involuntary context switches
+        130158776601  instructions retired
+         32295990612  cycles elapsed
+             6799744  peak memory footprint

@@ -13,4 +13,6 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo test --workspace --all-features --locked
       - run: cargo build --workspace --release --locked
+      - name: Benchmark correctness smoke (not a performance gate)
+        run: cargo run -p market-bench --release --locked -- --config benchmarks/scenarios/smoke.toml > target/benchmark-smoke.json
       # Docker build is added with deployment artifacts in M8.

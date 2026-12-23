@@ -1,0 +1,10 @@
+rows = 1000000
+batch = 8192
+instruments = 1
+seed = 42
+ordering = "mixed"
+projection = "all"
+query_rows = 1000000
+repeats = 1
+compression_level = 0
+mode = "write"

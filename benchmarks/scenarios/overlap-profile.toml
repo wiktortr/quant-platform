@@ -1,0 +1,10 @@
+rows = 100000
+batch = 1000
+instruments = 1
+seed = 42
+ordering = "late"
+projection = "all"
+query_rows = 1000
+repeats = 50
+compression_level = 0
+segment_rows = 8192

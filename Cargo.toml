@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/market-types", "crates/market-storage", "crates/market-protocol", "crates/market-client", "services/market-data-server"]
+members = ["crates/market-types", "crates/market-storage", "crates/market-protocol", "crates/market-client", "services/market-data-server", "tools/market-bench"]
 
 [workspace.package]
 version = "0.1.0"

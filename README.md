@@ -1,10 +1,13 @@
 # Market Data Storage Engine
 
 Technical specification v2.0.
-Status: M6 — bounded REST server, storage inspection, external client and OpenAPI implemented.
-See [M6 implementation report](docs/milestones/m6.md),
-[REST behavior](docs/m6-rest.md), [OpenAPI](docs/openapi.json) and
-[coverage](docs/reports/coverage-m6-2026-12-21.md).
+Status: M7 — reproducible benchmarks, measured optimization and updated coverage implemented.
+See [M7 implementation report](docs/milestones/m7.md),
+[actual benchmark results](benchmarks/results/2026-12-21/report.md),
+[runner commands](benchmarks/README.md) and
+[coverage](docs/reports/coverage-m7-2026-12-21.md).
+REST contracts remain described in [M6 behavior](docs/m6-rest.md) and
+[OpenAPI](docs/openapi.json). Deployment/Docker is the next milestone (M8).
 
 ## Purpose
 
@@ -83,6 +86,8 @@ The binary does not load .env files automatically.
 - `market-protocol`: v1 registration/trade/error contracts and exact decimal strings.
 - `market-client`: bounded async REST client, typed trade paging and inspection.
 - `market-data-server`: configuration, REST/lifecycle, authentication, health and metrics.
+- `market-bench`: deterministic bounded workload generator, direct storage/REST
+  measurements, reference validation and machine-readable results.
 
 ## Checks
 
@@ -162,3 +167,19 @@ coverage require localhost TCP access.
 
 M7 adds reproducible benchmarks and measured optimization; M8 adds Docker/Compose
 and deployment documentation. No performance measurements are claimed.
+
+## Benchmarks
+
+```sh
+cargo build -p market-bench --release --locked
+cargo run -p market-bench --release --locked -- --config benchmarks/scenarios/smoke.toml
+python3 scripts/benchmark_suite.py --output target/bench/matrix
+```
+
+The full matrix runs serially with disposable data and records hardware/configuration
+and actual resource observations. Small/Medium measurements show a warm 1000-row
+query median of 0.72 ms versus 47.97 ms before optimization on the measured host.
+Targets remain unmet for some workloads, including 100 instruments, synchronous
+sealing and overlapping segments. Read the [measured report and limitations](benchmarks/results/2026-12-21/report.md)
+before extrapolating capacity. CI runs only the correctness smoke; full measurements
+and diagnostic profiles are described in [benchmarks/README.md](benchmarks/README.md).

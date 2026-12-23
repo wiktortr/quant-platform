@@ -304,7 +304,7 @@ pub(crate) struct FrameReader {
     logical: u64,
     limit: usize,
     budget: Arc<MemoryBudget>,
-    cached: Option<(u64, Vec<u8>, Reservation)>,
+    cached: Option<(u64, u64, Vec<u8>, Reservation)>,
 }
 impl FrameReader {
     pub(crate) fn mapped_opens(&self) -> u64 {
@@ -379,6 +379,22 @@ impl FrameReader {
             .checked_add(output.len() as u64)
             .filter(|n| *n <= self.logical)
             .ok_or(StorageError::Corrupt("decoded read outside prefix"))?;
+        // A verified decoded frame already has a trusted logical range. Reusing
+        // that range avoids scanning compression.idx again for every small read.
+        if let Some((_, base, raw, _)) = &self.cached
+            && start >= *base
+            && base
+                .checked_add(raw.len() as u64)
+                .is_some_and(|last| end <= last)
+        {
+            let a = usize::try_from(start - *base).map_err(|_| StorageError::Overflow)?;
+            let b = a.checked_add(output.len()).ok_or(StorageError::Overflow)?;
+            output.copy_from_slice(
+                raw.get(a..b)
+                    .ok_or(StorageError::Corrupt("decoded cached range"))?,
+            );
+            return Ok(());
+        }
         let mut base = 0u64;
         let mut copied = 0usize;
         for number in 0..self.blocks {
@@ -387,7 +403,7 @@ impl FrameReader {
                 .checked_add(u64::from(entry.decoded))
                 .ok_or(StorageError::Overflow)?;
             if base < end && next > start {
-                if self.cached.as_ref().is_none_or(|(n, _, _)| *n != number) {
+                if self.cached.as_ref().is_none_or(|(n, _, _, _)| *n != number) {
                     self.cached = None;
                     if entry.decoded as usize > self.limit {
                         return Err(StorageError::Limit("decoded block exceeds limit"));
@@ -414,11 +430,11 @@ impl FrameReader {
                     if decoder.decompress_to_buffer(&frame, &mut raw[..])? != raw.len() {
                         return Err(StorageError::Corrupt("decoded frame length mismatch"));
                     }
-                    self.cached = Some((number, raw, permit));
+                    self.cached = Some((number, base, raw, permit));
                 }
                 let a = start.max(base) - base;
                 let b = end.min(next) - base;
-                let raw = &self.cached.as_ref().ok_or(StorageError::Overflow)?.1;
+                let raw = &self.cached.as_ref().ok_or(StorageError::Overflow)?.2;
                 let part = raw
                     .get(a as usize..b as usize)
                     .ok_or(StorageError::Corrupt("decoded frame range"))?;
@@ -832,5 +848,44 @@ mod tests {
             Err(StorageError::Invalid(_))
         ));
         assert_eq!(fs::read(segment.join("CURRENT")).unwrap(), current);
+    }
+    #[test]
+    fn verified_frame_cache_serves_in_frame_reads_without_index_io_and_checks_boundaries() {
+        let (_root, source, metadata) = fixture();
+        let budget = MemoryBudget::new(32 * 1_048_576);
+        let (directory, compressed) = compressed(&source, &metadata, &budget);
+        let resources = Resources::with_budget(64, 1, Arc::clone(&budget), false, 16);
+        let owner = Arc::new(File::open(&directory).unwrap());
+        let mut column = resources
+            .logical(
+                &directory,
+                &compressed,
+                "exchange_ts.col",
+                32,
+                owner,
+                Arc::new(()),
+                block_bound(&compressed, 256).unwrap(),
+            )
+            .unwrap();
+        let ColumnRead::Compressed(reader) = &mut column else {
+            panic!("expected compressed reader")
+        };
+        let mut first = [0; 8];
+        reader.read(0, &mut first).unwrap();
+        assert_eq!(i64::from_le_bytes(first), 1);
+        // Make further index access fail: same-frame trusted bytes must still be
+        // readable, while crossing into another frame must attempt validated I/O.
+        if let ColumnRead::Positional { prefix, .. } = &mut *reader.index {
+            *prefix = 0;
+        } else {
+            panic!("expected positional index");
+        }
+        let mut second = [0; 8];
+        reader.read(8, &mut second).unwrap();
+        assert_eq!(first, second);
+        assert!(reader.read(16, &mut second).is_err());
+        assert!(reader.read(32, &mut second).is_err());
+        drop(column);
+        assert_eq!(budget.used(), 0);
     }
 }

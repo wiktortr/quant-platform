@@ -1,0 +1,774 @@
+{
+  "schema_version": 1,
+  "metadata": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "architecture": "arm64",
+    "logical_cpus_python": 15,
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "git_commit": "35b6a4b143d76cc788e2c79ed23d33684bf04b39",
+    "engine_diff_stat": "crates/market-storage/src/compression.rs |  63 +++-\n crates/market-storage/src/query.rs       | 556 ++++++++++++++++++++++++-------\n 2 files changed, 496 insertions(+), 123 deletions(-)",
+    "filesystem_root": "fresh temporary directory; generated data only",
+    "cpu_isolation": "none; shared host; no CPU affinity, power-state or background-load control",
+    "cpu": "Apple M5 Pro",
+    "memory_bytes": "25769803776",
+    "physical_cpus": "15",
+    "storage": {
+      "FilesystemType": "apfs",
+      "FilesystemName": "APFS",
+      "MediaName": "",
+      "SolidState": true,
+      "BusProtocol": "Apple Fabric",
+      "TotalSize": 994610155520
+    },
+    "scenario_toml": "rows = 100000\nbatch = 1000\ninstruments = 1\nseed = 42\nordering = \"mixed\"\nprojection = \"ts-price\"\nquery_rows = 1000\nrepeats = 5\ncompression_level = 0\nsync_on_flush = true\n",
+    "generated_at_utc": "2026-12-21T16:04:41.105778+00:00",
+    "label": "m7-final",
+    "profiled": false
+  },
+  "exit_code": 0,
+  "timed_out": false,
+  "os_resources": {
+    "real_seconds": 8.84,
+    "user_seconds": 1.44,
+    "sys_seconds": 6.04,
+    "peak_rss_bytes": 10371072,
+    "minor_page_faults": 1625,
+    "major_page_faults": 0,
+    "block_input_operations": 0,
+    "block_output_operations": 0,
+    "voluntary_context_switches": 1506,
+    "involuntary_context_switches": 1334,
+    "physical_io_bytes": null,
+    "io_note": "OS-reported block operation counters only; cached/mapped I/O is not physical bytes. Zero counters do not prove zero I/O."
+  },
+  "samples": [
+    {
+      "seconds": 4.079101199749857e-05,
+      "phase": "startup",
+      "tree_bytes": 0,
+      "temporary_bytes": 0,
+      "fds": null
+    },
+    {
+      "seconds": 0.13120091600285377,
+      "phase": "ram_queries",
+      "tree_bytes": 0,
+      "temporary_bytes": 0,
+      "fds": 5
+    },
+    {
+      "seconds": 0.26822862500557676,
+      "phase": "ram_queries",
+      "tree_bytes": 0,
+      "temporary_bytes": 0,
+      "fds": 5
+    },
+    {
+      "seconds": 0.4086749160051113,
+      "phase": "ingest",
+      "tree_bytes": 1588,
+      "temporary_bytes": 0,
+      "fds": 4
+    },
+    {
+      "seconds": 0.5426136250025593,
+      "phase": "ingest",
+      "tree_bytes": 740962,
+      "temporary_bytes": 0,
+      "fds": 5
+    },
+    {
+      "seconds": 0.6748591659998056,
+      "phase": "ingest",
+      "tree_bytes": 1842327,
+      "temporary_bytes": 0,
+      "fds": 5
+    },
+    {
+      "seconds": 0.8071847910032375,
+      "phase": "ingest",
+      "tree_bytes": 2545845,
+      "temporary_bytes": 0,
+      "fds": 5
+    },
+    {
+      "seconds": 0.9325767080008518,
+      "phase": "ingest",
+      "tree_bytes": 3322892,
+      "temporary_bytes": 0,
+      "fds": 5
+    },
+    {
+      "seconds": 1.0578984580060933,
+      "phase": "ingest",
+      "tree_bytes": 4092537,
+      "temporary_bytes": 0,
+      "fds": 5
+    },
+    {
+      "seconds": 1.1885691659990698,
+      "phase": "ingest",
+      "tree_bytes": 5098845,
+      "temporary_bytes": 0,
+      "fds": 5
+    },
+    {
+      "seconds": 1.3166918750066543,
+      "phase": "ingest",
+      "tree_bytes": 5867828,
+      "temporary_bytes": 0,
+      "fds": 5
+    },
+    {
+      "seconds": 1.4416635830129962,
+      "phase": "ingest",
+      "tree_bytes": 6637741,
+      "temporary_bytes": 0,
+      "fds": 4
+    },
+    {
+      "seconds": 1.574610666008084,
+      "phase": "ingest",
+      "tree_bytes": 7651949,
+      "temporary_bytes": 0,
+      "fds": 4
+    },
+    {
+      "seconds": 1.7078581250098068,
+      "phase": "seal",
+      "tree_bytes": 7783692,
+      "temporary_bytes": 0,
+      "fds": 13
+    },
+    {
+      "seconds": 1.8400951250077924,
+      "phase": "seal",
+      "tree_bytes": 7783692,
+      "temporary_bytes": 0,
+      "fds": 13
+    },
+    {
+      "seconds": 1.9722779580042697,
+      "phase": "seal",
+      "tree_bytes": 7783692,
+      "temporary_bytes": 0,
+      "fds": 13
+    },
+    {
+      "seconds": 2.095209083010559,
+      "phase": "seal",
+      "tree_bytes": 7783692,
+      "temporary_bytes": 0,
+      "fds": 11
+    },
+    {
+      "seconds": 2.227704500008258,
+      "phase": "seal",
+      "tree_bytes": 8414654,
+      "temporary_bytes": 630962,
+      "fds": 11
+    },
+    {
+      "seconds": 2.350932958011981,
+      "phase": "seal",
+      "tree_bytes": 9066294,
+      "temporary_bytes": 1282602,
+      "fds": 12
+    },
+    {
+      "seconds": 2.484274665999692,
+      "phase": "seal",
+      "tree_bytes": 9931443,
+      "temporary_bytes": 2147751,
+      "fds": 11
+    },
+    {
+      "seconds": 2.618566916004056,
+      "phase": "seal",
+      "tree_bytes": 10970873,
+      "temporary_bytes": 3187181,
+      "fds": 12
+    },
+    {
+      "seconds": 2.7452231659990503,
+      "phase": "seal",
+      "tree_bytes": 11660730,
+      "temporary_bytes": 3877038,
+      "fds": 12
+    },
+    {
+      "seconds": 2.8788054160104366,
+      "phase": "seal",
+      "tree_bytes": 12833768,
+      "temporary_bytes": 5050076,
+      "fds": 11
+    },
+    {
+      "seconds": 3.012871916012955,
+      "phase": "seal",
+      "tree_bytes": 13526576,
+      "temporary_bytes": 5742884,
+      "fds": 12
+    },
+    {
+      "seconds": 3.1378602080076234,
+      "phase": "seal",
+      "tree_bytes": 14300371,
+      "temporary_bytes": 6516679,
+      "fds": 12
+    },
+    {
+      "seconds": 3.2637123330059694,
+      "phase": "seal",
+      "tree_bytes": 15434942,
+      "temporary_bytes": 7651250,
+      "fds": 12
+    },
+    {
+      "seconds": 3.38943375000963,
+      "phase": "seal",
+      "tree_bytes": 16152212,
+      "temporary_bytes": 8368520,
+      "fds": 18
+    },
+    {
+      "seconds": 3.523910166011774,
+      "phase": "seal",
+      "tree_bytes": 16790219,
+      "temporary_bytes": 9006527,
+      "fds": 19
+    },
+    {
+      "seconds": 3.6593165830126964,
+      "phase": "seal",
+      "tree_bytes": 17644677,
+      "temporary_bytes": 9860985,
+      "fds": 19
+    },
+    {
+      "seconds": 3.786322083004052,
+      "phase": "seal",
+      "tree_bytes": 18705743,
+      "temporary_bytes": 10922051,
+      "fds": 18
+    },
+    {
+      "seconds": 3.9108838329993887,
+      "phase": "seal",
+      "tree_bytes": 19344046,
+      "temporary_bytes": 11560354,
+      "fds": 19
+    },
+    {
+      "seconds": 4.037182416010182,
+      "phase": "seal",
+      "tree_bytes": 20175478,
+      "temporary_bytes": 12391786,
+      "fds": 19
+    },
+    {
+      "seconds": 4.171224375008023,
+      "phase": "seal",
+      "tree_bytes": 21259578,
+      "temporary_bytes": 13475886,
+      "fds": 18
+    },
+    {
+      "seconds": 4.306103875002009,
+      "phase": "seal",
+      "tree_bytes": 21959135,
+      "temporary_bytes": 14175443,
+      "fds": 19
+    },
+    {
+      "seconds": 4.431428958007018,
+      "phase": "seal",
+      "tree_bytes": 23110750,
+      "temporary_bytes": 15327058,
+      "fds": 6
+    },
+    {
+      "seconds": 4.564913416004856,
+      "phase": "seal",
+      "tree_bytes": 16146373,
+      "temporary_bytes": 8362681,
+      "fds": 18
+    },
+    {
+      "seconds": 4.6889464580017375,
+      "phase": "seal",
+      "tree_bytes": 16823876,
+      "temporary_bytes": 9040184,
+      "fds": 19
+    },
+    {
+      "seconds": 4.814396583009511,
+      "phase": "seal",
+      "tree_bytes": 17669849,
+      "temporary_bytes": 9886157,
+      "fds": 11
+    },
+    {
+      "seconds": 4.945156791000045,
+      "phase": "seal",
+      "tree_bytes": 18699682,
+      "temporary_bytes": 10915990,
+      "fds": 18
+    },
+    {
+      "seconds": 5.076358625010471,
+      "phase": "seal",
+      "tree_bytes": 19392897,
+      "temporary_bytes": 11609205,
+      "fds": 19
+    },
+    {
+      "seconds": 5.209740708000027,
+      "phase": "seal",
+      "tree_bytes": 20612715,
+      "temporary_bytes": 12829023,
+      "fds": 18
+    },
+    {
+      "seconds": 5.343021874999977,
+      "phase": "seal",
+      "tree_bytes": 21252845,
+      "temporary_bytes": 13469153,
+      "fds": 19
+    },
+    {
+      "seconds": 5.468590041011339,
+      "phase": "seal",
+      "tree_bytes": 22033714,
+      "temporary_bytes": 14250022,
+      "fds": 19
+    },
+    {
+      "seconds": 5.602226375005557,
+      "phase": "seal",
+      "tree_bytes": 15512410,
+      "temporary_bytes": 7728718,
+      "fds": 18
+    },
+    {
+      "seconds": 5.729504416012787,
+      "phase": "seal",
+      "tree_bytes": 16143709,
+      "temporary_bytes": 8360017,
+      "fds": 19
+    },
+    {
+      "seconds": 5.856010833012988,
+      "phase": "seal",
+      "tree_bytes": 16936284,
+      "temporary_bytes": 9152592,
+      "fds": 19
+    },
+    {
+      "seconds": 5.988529958005529,
+      "phase": "seal",
+      "tree_bytes": 18056953,
+      "temporary_bytes": 10273261,
+      "fds": 18
+    },
+    {
+      "seconds": 6.118325791001553,
+      "phase": "seal",
+      "tree_bytes": 18792703,
+      "temporary_bytes": 11009011,
+      "fds": 19
+    },
+    {
+      "seconds": 6.251235208008438,
+      "phase": "seal",
+      "tree_bytes": 19972660,
+      "temporary_bytes": 12188968,
+      "fds": 18
+    },
+    {
+      "seconds": 6.383723708000616,
+      "phase": "seal",
+      "tree_bytes": 20611033,
+      "temporary_bytes": 12827341,
+      "fds": 19
+    },
+    {
+      "seconds": 6.517800291010644,
+      "phase": "seal",
+      "tree_bytes": 21493520,
+      "temporary_bytes": 13709828,
+      "fds": 18
+    },
+    {
+      "seconds": 6.651642125012586,
+      "phase": "seal",
+      "tree_bytes": 22527424,
+      "temporary_bytes": 14743732,
+      "fds": 19
+    },
+    {
+      "seconds": 6.784246625000378,
+      "phase": "seal",
+      "tree_bytes": 15511328,
+      "temporary_bytes": 7727636,
+      "fds": 19
+    },
+    {
+      "seconds": 6.917485250000027,
+      "phase": "seal",
+      "tree_bytes": 16338256,
+      "temporary_bytes": 8554564,
+      "fds": 19
+    },
+    {
+      "seconds": 7.0500554160098545,
+      "phase": "seal",
+      "tree_bytes": 17418207,
+      "temporary_bytes": 9634515,
+      "fds": 19
+    },
+    {
+      "seconds": 7.182125999999698,
+      "phase": "seal",
+      "tree_bytes": 18211036,
+      "temporary_bytes": 10427344,
+      "fds": 19
+    },
+    {
+      "seconds": 7.314317625001422,
+      "phase": "seal",
+      "tree_bytes": 19332413,
+      "temporary_bytes": 11548721,
+      "fds": 18
+    },
+    {
+      "seconds": 7.447576791004394,
+      "phase": "seal",
+      "tree_bytes": 20083472,
+      "temporary_bytes": 12299780,
+      "fds": 19
+    },
+    {
+      "seconds": 7.573045583005296,
+      "phase": "seal",
+      "tree_bytes": 21246632,
+      "temporary_bytes": 13462940,
+      "fds": 18
+    },
+    {
+      "seconds": 7.705531750005321,
+      "phase": "seal",
+      "tree_bytes": 21927899,
+      "temporary_bytes": 14144207,
+      "fds": 19
+    },
+    {
+      "seconds": 7.8326070830080425,
+      "phase": "seal",
+      "tree_bytes": 22773757,
+      "temporary_bytes": 14990065,
+      "fds": 18
+    },
+    {
+      "seconds": 7.965684875001898,
+      "phase": "seal",
+      "tree_bytes": 15509778,
+      "temporary_bytes": 7726086,
+      "fds": 13
+    },
+    {
+      "seconds": 8.097880083005293,
+      "phase": "seal",
+      "tree_bytes": 15509778,
+      "temporary_bytes": 7726086,
+      "fds": 13
+    },
+    {
+      "seconds": 8.230325541007915,
+      "phase": "seal",
+      "tree_bytes": 15509778,
+      "temporary_bytes": 7726086,
+      "fds": 13
+    },
+    {
+      "seconds": 8.356176041008439,
+      "phase": "seal",
+      "tree_bytes": 7786096,
+      "temporary_bytes": 2371,
+      "fds": 13
+    },
+    {
+      "seconds": 8.480936666004709,
+      "phase": "raw_queries",
+      "tree_bytes": 7783757,
+      "temporary_bytes": 0,
+      "fds": 16
+    },
+    {
+      "seconds": 8.613053250010125,
+      "phase": "raw_queries",
+      "tree_bytes": 7783757,
+      "temporary_bytes": 0,
+      "fds": 16
+    },
+    {
+      "seconds": 8.74521162500605,
+      "phase": "raw_queries",
+      "tree_bytes": 7783757,
+      "temporary_bytes": 0,
+      "fds": 16
+    }
+  ],
+  "workload": {
+    "build_profile": "release",
+    "configuration": {
+      "defaults_toml": "# Initial tuning values. Validate through benchmarks.\n\n[server]\nhost = \"127.0.0.1\"\nport = 8080\nmax_request_bytes = 8388608\nmax_response_bytes = 8388608\nmax_batch_rows = 100000\nmax_query_rows = 100000\ndefault_query_rows = 1000\nmax_inspection_items = 1000\nmax_concurrent_requests = 16\nmax_concurrent_queries = 4\nrequest_timeout = \"30s\"\nallow_unauthenticated_non_loopback = false\n\n[storage]\ndata_dir = \"./data\"\nmemory_budget_mb = 256\nmaintenance_memory_reserve_mb = 96\nmax_active_buffers = 256\nmax_open_files = 256\nmax_mapped_files = 128\nread_mode = \"mmap\"\nsync_on_flush = false\nsync_on_seal = true\nshutdown_timeout = \"30s\"\n\n[datasets.trades]\nenabled = true\nlayout_version = 1\nschema_version = 1\nformat_version = 1\nmax_trade_id_bytes = 256\n\n[datasets.trades.partitioning]\ninterval = \"1d\"\ntimezone = \"UTC\"\n\n[datasets.trades.buffer]\nmax_rows = 8192\nmax_size_mb = 4\nflush_interval = \"1s\"\n\n[datasets.trades.segment]\nmax_rows = 1000000\nmax_size_mb = 64\nmax_duration = \"1h\"\nblock_rows = 8192\nsort_on_seal = true\n\n[datasets.trades.compression]\nenabled = true\ncodec = \"zstd\"\nlevel = 1\ndelay = \"2h\"\ncheck_interval = \"5m\"\nworkers = 1\n\n[datasets.trades.retention]\nenabled = true\nduration = \"30d\"\ncheck_interval = \"1h\"\n\n[maintenance]\nmax_pending_tasks = 64\nmin_free_disk_mb = 128\ncleanup_interval = \"5m\"\n\n[logging]\nlevel = \"info\"\nformat = \"json\"\n\n[metrics]\nenabled = true\n",
+      "overrides_toml": "\n[storage]\ndata_dir=\"<temporary>\"\nmemory_budget_mb=256\nmaintenance_memory_reserve_mb=96\nmax_active_buffers=16\nread_mode=\"mmap\"\nsync_on_flush=true\n[datasets.trades.partitioning]\ninterval=\"3600s\"\n[datasets.trades.buffer]\nmax_rows=8192\nmax_size_mb=4\nflush_interval=\"60s\"\n[datasets.trades.segment]\nmax_rows=1000000\nblock_rows=8192\n[datasets.trades.compression]\nenabled=false\nlevel=1\ndelay=\"0s\"\ncheck_interval=\"20ms\"\nworkers=1\n[datasets.trades.retention]\nenabled=false\n[maintenance]\nmax_pending_tasks=8\ncleanup_interval=\"200ms\"\n[server]\nmax_concurrent_requests=4\nmax_concurrent_queries=2\nmax_query_rows=100000\ndefault_query_rows=1000\nmax_inspection_items=1000\n"
+    },
+    "generator_version": "mdse-seeded-trades-v1",
+    "options": {
+      "batch": 1000,
+      "block_rows": 8192,
+      "compression_level": 0,
+      "duration_seconds": 2,
+      "instruments": 1,
+      "maintenance_mb": 96,
+      "maintenance_timeout_seconds": 300,
+      "max_mixed_rows": 100000,
+      "memory_mb": 256,
+      "mode": "storage",
+      "ordering": "mixed",
+      "page_rows": 8192,
+      "partition_seconds": 3600,
+      "projection": "ts-price",
+      "query_rows": 1000,
+      "range_percent": 100,
+      "read_mode": "mmap",
+      "reference_memory_mb": 256,
+      "repeats": 5,
+      "rows": 100000,
+      "seed": 42,
+      "segment_rows": 1000000,
+      "sync_on_flush": true
+    },
+    "phases": {
+      "flush_seconds": 0.0844885,
+      "ingest": {
+        "accepted": 100000,
+        "ack": {
+          "active_seconds": 1.1973357479999998,
+          "count": 100,
+          "max_ms": 98.134125,
+          "mean_ms": 11.973357479999997,
+          "min_ms": 0.728792,
+          "p50_ms": 0.780834,
+          "p95_ms": 90.449083,
+          "p99_ms": 92.50025000000001,
+          "sample_count": 100,
+          "sample_policy": "deterministic reservoir capped at 100000; nearest-rank percentiles"
+        },
+        "ack_active_records_per_second": 83518.76252507916,
+        "logical_bytes": 7780804,
+        "logical_mib_per_ack_second": 6.197386946966038,
+        "note": "ack timing excludes generation; includes triggered auto-flush/rotation; multiple-instrument groups can be smaller than configured batch upper bound",
+        "wall_seconds_including_generation": 1.208577125
+      },
+      "open_empty_seconds": 0.015712834,
+      "ram": {
+        "buffered_accept_seconds": 0.036692375,
+        "flush_seconds": 0.084671875,
+        "instruments": 1,
+        "note": "isolated disposable RAM probe, fits one buffer; first append/flush/seal single samples are not tail-latency estimates",
+        "query": {
+          "cache": "one untimed warm-up; OS cache retained",
+          "diagnostics": {
+            "blocks_pruned": 0,
+            "blocks_read": 0,
+            "mapped_opens": 0,
+            "segments_examined": 0
+          },
+          "from": "1799999995081000000",
+          "matching_rows": 1000,
+          "page": {
+            "active_seconds": 0.0001325,
+            "count": 1,
+            "max_ms": 0.1325,
+            "mean_ms": 0.1325,
+            "min_ms": 0.1325,
+            "p50_ms": 0.1325,
+            "p95_ms": 0.1325,
+            "p99_ms": 0.1325,
+            "sample_count": 1,
+            "sample_policy": "deterministic reservoir capped at 100000; nearest-rank percentiles"
+          },
+          "page_rows": 1000,
+          "projection": "ts-price",
+          "query": {
+            "active_seconds": 0.0001325,
+            "count": 1,
+            "max_ms": 0.1325,
+            "mean_ms": 0.1325,
+            "min_ms": 0.1325,
+            "p50_ms": 0.1325,
+            "p95_ms": 0.1325,
+            "p99_ms": 0.1325,
+            "sample_count": 1,
+            "sample_policy": "deterministic reservoir capped at 100000; nearest-rank percentiles"
+          },
+          "reference": "every returned field/row compared to independently generated stable (timestamp,input ordinal) reference; validation excluded from timed calls",
+          "repeats": 1,
+          "requested_rows": 1000,
+          "returned_rows_per_query": 1000,
+          "rows_per_second": 7547169.811320755,
+          "to": "1800000000333000001"
+        },
+        "rows": 1000,
+        "seal_sync_seconds": 0.161954125,
+        "sync_on_flush": true
+      },
+      "raw_footprint": {
+        "columns": {
+          "exchange_ts": {
+            "encoded_bytes": 800000,
+            "original_bytes": 800000,
+            "ratio": 1.0
+          },
+          "price": {
+            "encoded_bytes": 800000,
+            "original_bytes": 800000,
+            "ratio": 1.0
+          },
+          "quantity": {
+            "encoded_bytes": 800000,
+            "original_bytes": 800000,
+            "ratio": 1.0
+          },
+          "receive_ts": {
+            "encoded_bytes": 800000,
+            "original_bytes": 800000,
+            "ratio": 1.0
+          },
+          "side": {
+            "encoded_bytes": 100000,
+            "original_bytes": 100000,
+            "ratio": 1.0
+          },
+          "trade_id": {
+            "encoded_bytes": 3680804,
+            "original_bytes": 3680804,
+            "ratio": 1.0
+          }
+        },
+        "committed_rows": 100000,
+        "encoded_columns_bytes": 6980804,
+        "indexes_bytes": 896,
+        "maintenance_bytes_sample": 2097664,
+        "managed_bytes_sample": 2459008,
+        "raw_columns_bytes": 6980804,
+        "raw_offsets_bytes": 800016,
+        "retired_generation_bytes": 0,
+        "scope": "file lengths for data/offsets/indexes; excludes segment.meta, CURRENT and allocation block overhead",
+        "segments": 2,
+        "selected_generation_bytes": 7781716
+      },
+      "raw_queries": {
+        "cache": "one untimed warm-up; OS cache retained",
+        "diagnostics": {
+          "blocks_pruned": 0,
+          "blocks_read": 70,
+          "mapped_opens": 80,
+          "segments_examined": 10
+        },
+        "from": "1799999995081000000",
+        "matching_rows": 100000,
+        "page": {
+          "active_seconds": 0.004176916000000001,
+          "count": 5,
+          "max_ms": 0.8572500000000001,
+          "mean_ms": 0.8353832000000002,
+          "min_ms": 0.8039580000000001,
+          "p50_ms": 0.841417,
+          "p95_ms": 0.8572500000000001,
+          "p99_ms": 0.8572500000000001,
+          "sample_count": 5,
+          "sample_policy": "deterministic reservoir capped at 100000; nearest-rank percentiles"
+        },
+        "page_rows": 1000,
+        "projection": "ts-price",
+        "query": {
+          "active_seconds": 0.004176916000000001,
+          "count": 5,
+          "max_ms": 0.8572500000000001,
+          "mean_ms": 0.8353832000000002,
+          "min_ms": 0.8039580000000001,
+          "p50_ms": 0.841417,
+          "p95_ms": 0.8572500000000001,
+          "p99_ms": 0.8572500000000001,
+          "sample_count": 5,
+          "sample_policy": "deterministic reservoir capped at 100000; nearest-rank percentiles"
+        },
+        "reference": "every returned field/row compared to independently generated stable (timestamp,input ordinal) reference; validation excluded from timed calls",
+        "repeats": 5,
+        "requested_rows": 1000,
+        "returned_rows_per_query": 1000,
+        "rows_per_second": 1197055.4351583796,
+        "to": "1800000033333000001"
+      },
+      "raw_restart_seconds": 0.426981416,
+      "reopen_queries": {
+        "cache": "one untimed warm-up; OS cache retained",
+        "diagnostics": {
+          "blocks_pruned": 0,
+          "blocks_read": 70,
+          "mapped_opens": 80,
+          "segments_examined": 10
+        },
+        "from": "1799999995081000000",
+        "matching_rows": 100000,
+        "page": {
+          "active_seconds": 0.0033197920000000002,
+          "count": 5,
+          "max_ms": 0.698667,
+          "mean_ms": 0.6639584000000001,
+          "min_ms": 0.647625,
+          "p50_ms": 0.6597919999999999,
+          "p95_ms": 0.698667,
+          "p99_ms": 0.698667,
+          "sample_count": 5,
+          "sample_policy": "deterministic reservoir capped at 100000; nearest-rank percentiles"
+        },
+        "page_rows": 1000,
+        "projection": "ts-price",
+        "query": {
+          "active_seconds": 0.0033197920000000002,
+          "count": 5,
+          "max_ms": 0.698667,
+          "mean_ms": 0.6639584000000001,
+          "min_ms": 0.647625,
+          "p50_ms": 0.6597919999999999,
+          "p95_ms": 0.698667,
+          "p99_ms": 0.698667,
+          "sample_count": 5,
+          "sample_policy": "deterministic reservoir capped at 100000; nearest-rank percentiles"
+        },
+        "reference": "every returned field/row compared to independently generated stable (timestamp,input ordinal) reference; validation excluded from timed calls",
+        "repeats": 5,
+        "requested_rows": 1000,
+        "returned_rows_per_query": 1000,
+        "rows_per_second": 1506118.4556140865,
+        "to": "1800000033333000001"
+      },
+      "seal_sync_seconds": 6.766409583
+    },
+    "process_workload_seconds": 8.839358708,
+    "schema_version": 1,
+    "status": "ok"
+  },
+  "sampled_peaks": {
+    "tree_file_lengths_bytes": 23110750,
+    "temporary_file_lengths_bytes": 15327058,
+    "open_fds": 19,
+    "note": "10 Hz requested sampling, slower with OS tools; lower bounds that can miss transients; tree includes metadata/retired/temporary files; FD count excludes mmap text entries"
+  }
+}
