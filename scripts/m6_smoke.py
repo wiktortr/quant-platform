@@ -107,7 +107,7 @@ enabled=false
             request('/api/v1/instruments', 'RegisterInstrument', registration, 201)
             request('/api/v1/instruments', 'RegisterInstrument', registration)
             request('/api/v1/instruments', 'InstrumentPage')
-            request(f'/api/v1/instruments/{uuid}', 'RegisterInstrument')
+            request(f'/api/v1/instruments/{uuid}', 'InstrumentDetails')
             rows = [{'exchange_ts': str(ts), 'receive_ts': '9223372036854775807', 'price': '-9223372036854775808', 'quantity': '1', 'side': 'unknown', 'trade_id': f'ą-{ts}\n'} for ts in (2, 1)]
             request('/api/v1/trades', 'WriteResult', {'instrument_id': uuid, 'trades': rows})
             page = request(f'/api/v1/trades/{uuid}?from=0&to=3&columns=exchange_ts,price&limit=1', 'TradePage')

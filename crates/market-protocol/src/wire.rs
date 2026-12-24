@@ -23,6 +23,11 @@ macro_rules! decimal {
 }
 decimal!(Decimal, i64);
 decimal!(Counter, u64);
+fn optional_sequence<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Option<Counter>>, D::Error> {
+    Option::<Counter>::deserialize(d).map(Some)
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Side {
@@ -51,15 +56,35 @@ impl From<Side> for TradeSide {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TradeRecord {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trade_type: Option<String>,
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    pub alias: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sequence_id: Option<Counter>,
     pub exchange_ts: Decimal,
     pub receive_ts: Decimal,
     pub price: Decimal,
     pub quantity: Decimal,
+    #[serde(default = "unknown")]
     pub side: Side,
     pub trade_id: String,
 }
+fn unknown() -> Side {
+    Side::Unknown
+}
 impl TradeRecord {
     pub fn into_trade(self, max_id: usize) -> Result<Trade, DomainError> {
+        if self.alias.is_some() && self.trade_type.is_some() && self.trade_type != self.alias {
+            return Err(DomainError::InvalidType);
+        }
+        let trade_type = market_types::TradeType::parse(
+            self.trade_type
+                .or(self.alias)
+                .as_deref()
+                .unwrap_or("unknown"),
+        )
+        .ok_or(DomainError::InvalidType)?;
         Trade::new(
             Timestamp(self.exchange_ts.0),
             Timestamp(self.receive_ts.0),
@@ -69,11 +94,20 @@ impl TradeRecord {
             self.trade_id,
             max_id,
         )
+        .map(|t| {
+            t.with_execution(market_types::Execution {
+                trade_type,
+                sequence_id: self.sequence_id.map(|x| x.0),
+            })
+        })
     }
 }
 impl From<&Trade> for TradeRecord {
     fn from(t: &Trade) -> Self {
         Self {
+            trade_type: Some(t.execution.trade_type.label().into()),
+            alias: None,
+            sequence_id: t.execution.sequence_id.map(Counter),
             exchange_ts: Decimal(t.exchange_ts().0),
             receive_ts: Decimal(t.receive_ts().0),
             price: Decimal(t.price().0),
@@ -98,6 +132,14 @@ pub struct WriteResult {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectedTrade {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trade_type: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "optional_sequence"
+    )]
+    pub sequence_id: Option<Option<Counter>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exchange_ts: Option<Decimal>,
     #[serde(skip_serializing_if = "Option::is_none")]

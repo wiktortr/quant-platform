@@ -52,7 +52,10 @@ pub async fn run(
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let host: std::net::IpAddr = config.server.host.parse()?;
     let port = u16::try_from(config.server.port)?;
+    let settings = config.events.zeromq.clone();
     let app = tokio::task::spawn_blocking(move || Application::open(config, token)).await??;
+    let publisher = crate::events::Publisher::start(settings, app.state.events.clone())?;
+    app.state.engine.event_sink(Box::new(publisher))?;
     let listener = TcpListener::bind((host, port)).await?;
     tracing::info!("REST listener ready");
     let result = serve(listener, app, shutdown).await;

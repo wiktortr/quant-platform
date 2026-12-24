@@ -46,6 +46,9 @@ fn registration() -> RegisterInstrument {
 }
 fn row(ts: i64) -> TradeRecord {
     TradeRecord {
+        trade_type: None,
+        alias: None,
+        sequence_id: None,
         exchange_ts: Decimal(ts),
         receive_ts: Decimal(i64::MAX),
         price: Decimal(i64::MIN),
@@ -286,6 +289,65 @@ async fn rest_reads_ram_and_compressed_generations_and_reports_retention_rejecti
     };
     assert_eq!(sdk.health(true).await.unwrap()["status"], "ready");
     drop(sdk);
+    stop.send(()).unwrap();
+    server.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn candle_sdk_on_direct_only_instrument() {
+    let root = tempfile::tempdir().unwrap();
+    let app = Application::open(config(root.path()), None).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let sdk = client(
+        format!("http://{}", listener.local_addr().unwrap()),
+        None,
+        131072,
+    );
+    let (stop, shutdown) = tokio::sync::oneshot::channel();
+    let server = tokio::spawn(market_data_server::runtime::serve(listener, app, async {
+        let _ = shutdown.await;
+    }));
+    let id = registration().uuid.parse().unwrap();
+    let mut settings = market_types::Settings {
+        mode: market_types::Mode::Direct,
+        intervals: vec!["1m".into()],
+        ..Default::default()
+    };
+    assert_eq!(
+        sdk.register_with_candles(&registration(), &settings)
+            .await
+            .unwrap(),
+        registration()
+    );
+    settings.intervals.push("1h".into());
+    assert_eq!(
+        sdk.configure_candles(id, 1, &settings)
+            .await
+            .unwrap()
+            .revision,
+        2
+    );
+    assert!(matches!(
+        sdk.configure_candles(id, 1, &settings).await,
+        Err(ClientError::Api { status: 412, .. })
+    ));
+    let batch = serde_json::from_str(include_str!(
+        "../../../docs/candles-v3/examples/direct.json"
+    ))
+    .unwrap();
+    assert_eq!(sdk.import_candles(&batch).await.unwrap()["inserted"], 1);
+    let page = sdk
+        .candles(
+            id,
+            &[
+                ("interval".into(), "1m".into()),
+                ("from".into(), "1797465600000000000".into()),
+                ("to".into(), "1797465660000000000".into()),
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!(page["items"][0]["volume"], "50");
     stop.send(()).unwrap();
     server.await.unwrap().unwrap();
 }

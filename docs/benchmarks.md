@@ -168,7 +168,7 @@ logical file lengths and OS block counters have different scopes, documented in
 the runner/report. Initial goals remain hypotheses; deviations, stack evidence and
 proposed bounded next experiments are part of the report rather than hidden.
 
-## 10. M9 candle measurements (planned)
+## 10. M9 candle measurements
 
 Run the [acceptance matrix](candles-v3/acceptance.md) separately for storage
 and REST. Cross off, 1m, 1m+1h+4h and all nine intervals with 1 and 100 UUIDs,
@@ -182,3 +182,38 @@ p50/p95/p99, closure drift from end plus lateness, repair backlog, managed
 memory, RSS, CPU, index sizes, file count and bytes written. Separate network
 latency from exchange time. Verify immediate visibility or stale correction
 markers independently of timing. Set candle SLOs only after measurement.
+
+### M9 event delivery
+
+Compare the same embedded workload with and without event capture. Run REST
+with the actual console draining stdout, then with a throttled consumer.
+Keep trade notifications active in candle mode off. Record generated, queued,
+sent and observed counts by event type, messages/s, bytes/s, queue peaks,
+rejections, retries, CPU and RSS per process. Report p50/p95/p99 time from
+acceptance to observed output on a shared clock, separately from REST latency.
+Record batch sizes that exceed publication capacity and any missing messages.
+
+### Reproducing the M9 measurements
+
+See the [report and limits](../benchmarks/results/m9/report.md) and
+[comparison matrix](../benchmarks/results/m9/matrix.md). Run from the
+repository root on a dedicated host. Redirect stdout from each workload to
+its corresponding JSONL file in a fresh results directory. The long REST
+runner accepts an existing JSONL path to skip completed cases on resume.
+
+```sh
+cargo build --workspace --release --locked
+cargo build -p market-bench --release --locked --example m9
+target/release/examples/m9 1
+target/release/examples/m9 100
+target/release/examples/m9 direct 1000000
+target/release/examples/m9 extras
+python3 scripts/m9_bench.py
+python3 scripts/m9_repeat.py
+python3 scripts/m9_events.py
+python3 scripts/m9_pressure.py
+python3 scripts/m9_matrix.py
+```
+
+The matrix checker reads the recorded library and REST inputs in
+`benchmarks/results/m9/`. The standalone event runner uses POSIX wait4.

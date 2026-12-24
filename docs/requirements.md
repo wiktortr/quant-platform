@@ -1,4 +1,4 @@
-# Market Data Storage Engine — Requirements v3 (planned) over v2.0
+# Market Data Storage Engine — Requirements v3 over v2.0
 
 ## 1. Normative language
 
@@ -6,7 +6,7 @@ MUST: mandatory acceptance requirement.
 SHOULD: preferred approach; deviations require documentation.
 MAY: optional functionality.
 
-FR-001–FR-030 describe the implemented v2 baseline. M9 adds C01–C10 below.
+FR-001–FR-030 describe the implemented v2 baseline. M9 adds C01–C11 below.
 Configuration defaults and performance goals are initial assumptions,
 not measured results.
 
@@ -22,9 +22,14 @@ SQL database.
 
 ## 3. Scope
 
+[ADR 0016](decisions/0016-m9-time-candles.md) assumes a fresh first deployment
+and updated instrument metadata clients. M9 retains existing access controls.
+Format migration, additional authorization and periodic provider fetching are
+outside M9. The engine accepts corrections through REST.
+
 ### M9 incremental scope
 
-[Requirements C01–C10](candles-v3/requirements.md) and their matching
+[Requirements C01–C11](candles-v3/requirements.md) and their matching
 [acceptance tests](candles-v3/acceptance.md) extend the baseline. A registered
 UUID can import trade-price OHLCV without trades, aggregate accepted executions
 in real time for each configured interval, or do both independently. Historical
@@ -32,6 +37,10 @@ reads survive disabling production. The [aggregation contract](candles-v3/aggreg
 defines deterministic windows, side × execution type statistics, corrections,
 coverage and selection of one complete record per key. A selected record may
 have partial or unverified coverage. See [M9](milestones/m9.md) for delivery order.
+
+C11 requires [ZeroMQ events](candles-v3/events.md) for each accepted trade,
+direct candle and derived update, including open and closed candles. Deliver
+a separate console receiver in the workspace and Compose.
 
 ### In scope
 
@@ -67,7 +76,7 @@ have partial or unverified coverage. See [M9](milestones/m9.md) for delivery ord
 - Datasets beyond trades and time candles, including order books and tickers.
 - Volume bars, mark/index candles and technical indicators.
 - SQL, DSL, Python SDK and Angular UI.
-- ZeroMQ implementation.
+- ZeroMQ command and query API.
 - In-place maintenance of historical segments.
 - Compaction of multiple logical segments.
 - Runtime partition-layout migration.
@@ -134,7 +143,7 @@ multiplier is required or managed by the engine.
 | side | u8 | 0 = buy, 1 = sell, 2 = unknown |
 | trade_id | UTF-8 bytes | Original source trade identifier |
 
-M9 adds optional trade_type and numeric u64 sequence_id. Legacy rows yield
+M9 adds optional trade_type and numeric u64 sequence_id. Omitted fields yield
 unknown and null respectively. Preserve unrecognized type labels as UTF-8.
 Candle OHLC uses the price scale, checked i128 volume and delta use the quantity
 scale, and counts use checked u64. Missing breakdowns differ from known zeros.

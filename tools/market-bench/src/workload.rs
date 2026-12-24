@@ -92,6 +92,7 @@ fn generator(options: &Options) -> Generator {
 fn projected(g: Generator, index: u64, kind: &str) -> Result<ProjectedTrade, Error> {
     let t = g.trade(index)?;
     Ok(ProjectedTrade {
+        execution: Default::default(),
         exchange_ts: (kind != "price").then_some(t.exchange_ts().0),
         receive_ts: (kind == "all").then_some(t.receive_ts().0),
         price: Some(t.price().0),
@@ -558,7 +559,7 @@ fn rest(options: &Options, root: &Path) -> Result<Value, Error> {
             let columns=match options.projection.as_str(){"price"=>Some(vec!["price".into()]),"ts-price"=>Some(vec!["exchange_ts".into(),"price".into()]),_=>None};
             for repeat in 0..=options.repeats{let mut query=market_client::TradeQuery{from:reference.from,to:reference.to,columns:columns.clone(),limit:options.query_rows.min(options.page_rows),cursor:None};let mut count=0usize;let mut elapsed=Duration::ZERO;
                 loop{let start=Instant::now();let page=client.trades(metadata[0].uuid,&query).await?;let duration=start.elapsed();if repeat>0{requests.observe(duration);}elapsed=elapsed.checked_add(duration).ok_or("duration overflow")?;
-                    let rows=page.trades.into_iter().map(|r|ProjectedTrade{exchange_ts:r.exchange_ts.map(|n|n.0),receive_ts:r.receive_ts.map(|n|n.0),price:r.price.map(|n|n.0),quantity:r.quantity.map(|n|n.0),side:r.side.map(Into::into),trade_id:r.trade_id}).collect::<Vec<_>>();reference.check(g,&options.projection,count,&rows)?;count=count.checked_add(rows.len()).ok_or("count overflow")?;query.cursor=page.next_cursor;if count>=options.query_rows.min(reference.indices.len())||query.cursor.is_none(){break;}}
+                    let rows=page.trades.into_iter().map(|r|ProjectedTrade{execution:Default::default(),exchange_ts:r.exchange_ts.map(|n|n.0),receive_ts:r.receive_ts.map(|n|n.0),price:r.price.map(|n|n.0),quantity:r.quantity.map(|n|n.0),side:r.side.map(Into::into),trade_id:r.trade_id}).collect::<Vec<_>>();reference.check(g,&options.projection,count,&rows)?;count=count.checked_add(rows.len()).ok_or("count overflow")?;query.cursor=page.next_cursor;if count>=options.query_rows.min(reference.indices.len())||query.cursor.is_none(){break;}}
                 actual=count;if repeat>0{totals.observe(elapsed);}
             }
             let stats=client.inspect(&["storage","stats"],&[]).await?;

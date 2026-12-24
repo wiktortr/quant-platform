@@ -489,14 +489,15 @@ Protect admin endpoints, inspection details and metrics.
 TLS may be terminated by an external reverse proxy.
 Do not expose an unauthenticated engine directly to the Internet.
 
-## 10. Future transport
+## 10. M9 outbound events
 
-ZeroMQ is a future adapter.
+[ZeroMQ notifications](candles-v3/events.md) cover trades, direct snapshots
+and derived updates including timer closure. REST handles commands and queries.
 
 Keep commands and result semantics independent of HTTP.
 Use versioned contracts that can support future binary encoding.
 
-Do not add ZeroMQ dependencies in MVP.
+Keep socket dependencies in the server and console receiver.
 
 ## 11. M6 implementation
 
@@ -515,22 +516,22 @@ catalog row/size counts come from the request's owned visibility snapshot.
 Cursors are process-bound; restart requires a fresh query. HTTP timeout does not
 cancel an already started storage operation or prove that a write was rejected.
 
-## 12. M9 REST extension (planned)
+## 12. M9 REST extension
 
-The inventory in section 2 and served OpenAPI describe v2. The
-[full v3 contract](candles-v3/api.md) extends /api/v1. Resolve the
-[metadata and authorization decisions](decisions/0016-m9-time-candles.md)
-before shipping. Update OpenAPI and the Rust client together with the routes.
+Section 2 describes the baseline. The [served OpenAPI](openapi.json) and
+[full v3 contract](candles-v3/api.md) extends /api/v1. Follow [ADR 0016](decisions/0016-m9-time-candles.md).
+Instrument detail includes candle settings and revision by default. Existing
+server access rules apply to all new operations without a new operator role. Update OpenAPI and the Rust client together with the routes.
 
 | Method and relative path | Behavior |
 |---|---|
-| POST /instruments, GET /instruments/{uuid} | Optional candle registration and revisioned metadata. Legacy registration preserves settings. |
+| POST /instruments, GET /instruments/{uuid} | Optional candle registration and revisioned metadata. Repeated registration without candles preserves settings. |
 | PUT /instruments/{uuid}/candles | Replace with If-Match, initially "0". Return ETag, revision and effective_from_ns. Missing condition gives 428, mismatch 412. |
 | POST /trades, GET /trades/{uuid} | Optional trade_type and sequence_id, explicit new projections. Keep the six-field default. Accept type as alias, reject disagreements with 422. Missing side/type means unknown. |
 | POST /candles | One UUID and interval, full direct snapshots. Validate all keys, alignment, OHLC and breakdowns first. Report inserted, updated, unchanged or explicit partial acceptance. |
 | GET /candles/{uuid} | Required interval and [from,to) on start_ts, ascending. Default effective, include_open=true, strict=false. Support columns, limit and cursor. |
-| POST /candles/{uuid}/rebuild, GET /candles/jobs/{job_id} | Trusted bounded derived repairs over whole windows, dry_run, 202 job ID and bounded status with skipped ranges. |
-| PUT /storage/trades/{uuid}/coverage | Trusted evidence_id and input_revision from trade inspection. Reject changed input with 409. Refresh affected derived windows. |
+| POST /candles/{uuid}/rebuild, GET /candles/jobs/{job_id} | Bounded derived repairs over whole windows, dry_run, 202 job ID and bounded status with skipped ranges. |
+| PUT /storage/trades/{uuid}/coverage | Require evidence_id and input_revision from trade inspection. Reject changed input with 409. Refresh affected derived windows. |
 | GET /storage/candles/{uuid}/stats, /partitions, /segments | Under the same instrument prefix require interval and direct or derived. Count physical versions separately from visible windows. |
 | GET /storage/candles/{uuid}/partitions/{partition}/segments/{segment} | Segment details with the same interval and source filters. |
 

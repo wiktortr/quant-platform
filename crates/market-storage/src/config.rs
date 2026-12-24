@@ -15,7 +15,7 @@ pub enum ConfigError {
 /// Checked nanosecond duration, bounded to the persistent signed timestamp range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "String")]
-pub struct DurationNs(u64);
+pub struct DurationNs(pub(crate) u64);
 impl DurationNs {
     pub fn get(self) -> u64 {
         self.0

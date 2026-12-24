@@ -1,0 +1,30 @@
+{
+  "generated_at_utc": "2026-12-23T17:40:07.951382+00:00",
+  "status": "ok",
+  "image": "mdse:m9-local",
+  "checks": [
+    "non-root PID1, read-only root/config, dropped capabilities, health, local port, isolated persistent volume",
+    "/health/live -> 200",
+    "/health/ready -> 200",
+    "/api/v1/storage/stats -> 401",
+    "/api/v1/instruments -> 201",
+    "/api/v1/trades -> 200",
+    "/api/v1/storage/flush -> 200",
+    "/api/v1/trades -> 200",
+    "/api/v1/trades/019b2a1c-7f10-7000-8000-123456789abc -> 200",
+    "/api/v1/storage/stats -> 200",
+    "/openapi.json -> 200",
+    "ZeroMQ console received 3 trades and 9 open candles",
+    "SIGTERM normal shutdown exits zero without OOM",
+    "/api/v1/instruments/019b2a1c-7f10-7000-8000-123456789abc -> 200",
+    "/api/v1/trades/019b2a1c-7f10-7000-8000-123456789abc -> 200",
+    "replacement keeps metadata, flushed rows and shutdown-flushed tail exactly once"
+  ],
+  "scope": "disposable Compose project; normal SIGTERM/replacement, not power-loss testing",
+  "docker_version": "29.5.2",
+  "compose_version": "5.1.3",
+  "git_commit": "8ee14cef8f5af4a0a6b50426e402dbc07317ae32",
+  "image_id": "sha256:8d02d0207a3920a5e08bddefb457b15ba3e02e76c6da4f4b42f95e321e3f7493",
+  "architecture": "linux/arm64",
+  "cleanup": "unique project containers, network and volume removed"
+}

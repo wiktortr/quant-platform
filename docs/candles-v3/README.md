@@ -11,6 +11,7 @@ Po zapisaniu transakcji aplikacja odczyta przez REST bieżące świece wszystkic
 | [Wymagania i plan](requirements.md) | Zakres, przykład migracji i kryteria odbioru |
 | [Kontrakt agregacji](aggregation.md) | Czas, statystyki, korekty i wybór źródła |
 | [REST i inspekcja](api.md) | Rejestracja, aktualizacja, import, odczyt i naprawa |
+| [Zdarzenia ZeroMQ](events.md) | Wiadomości, serwis konsolowy i obsługa przeciążenia |
 | [Przechowywanie](storage.md) | Zmiany w Rust, zgodność wsteczna i restart |
 | [Kraken Derivatives](kraken.md) | Pola źródłowe, ograniczenia i odnośniki |
 | [Testy i benchmarki](acceptance.md) | Scenariusze odbiorowe i obciążenie |
@@ -19,6 +20,6 @@ Po zapisaniu transakcji aplikacja odczyta przez REST bieżące świece wszystkic
 
 ## Status decyzji
 
-Wymagania użytkownika obejmują zapis gotowych świec bez trades, obliczanie w czasie rzeczywistym, listę interwałów per instrument oraz statystyki side i type. Poniższe reguły szczegółowe są proponowanym kontraktem wdrożeniowym. Ważniejsze założenia to trzy tryby źródeł, brak sztucznych świec, 5 s tolerancji, rewizje i jawne potwierdzenie kompletności przy przełączaniu źródła. Nie wymagamy nowego transportu ani napisania klienta giełdy.
+Wymagania użytkownika obejmują zapis gotowych świec bez trades, obliczanie w czasie rzeczywistym, listę interwałów per instrument oraz statystyki side i type. Poniższe reguły szczegółowe są proponowanym kontraktem wdrożeniowym. Ważniejsze założenia to trzy tryby źródeł, brak sztucznych świec, 5 s tolerancji, rewizje i jawne potwierdzenie kompletności przy przełączaniu źródła. M9 wymaga [zdarzeń ZeroMQ i serwisu konsolowego](events.md). Klient giełdy pozostaje poza zakresem.
 
-Podstawą jest opis v2 z rozmowy. Przed zmianami porównaj faktyczne modele, formaty, kody odpowiedzi i nazwy modułów z opisem. W razie różnic zachowaj działające kontrakty v2 i opisz sposób integracji w PR. Wzory JSON są rozszerzeniami API. Przykładowe dane są syntetyczne.
+[ADR 0016](../decisions/0016-m9-time-candles.md) określa zakres M9. Pierwsze uruchomienie zakłada pusty katalog i aktualnego klienta. Nowe role i uprawnienia odkładamy. Migracją formatów i okresowym pobieraniem poprawek od dostawcy zajmą się osobne narzędzia poza M9. Wzory JSON są rozszerzeniami API. Przykładowe dane są syntetyczne.

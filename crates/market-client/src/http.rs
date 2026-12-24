@@ -114,6 +114,16 @@ impl Client {
         query: &[(String, String)],
         body: Option<Vec<u8>>,
     ) -> Result<Vec<u8>, ClientError> {
+        self.raw_if(method, path, query, body, None).await
+    }
+    async fn raw_if(
+        &self,
+        method: reqwest::Method,
+        path: &[&str],
+        query: &[(String, String)],
+        body: Option<Vec<u8>>,
+        revision: Option<u64>,
+    ) -> Result<Vec<u8>, ClientError> {
         let _slot = Arc::clone(&self.slots)
             .try_acquire_owned()
             .map_err(|_| ClientError::Limit)?;
@@ -149,6 +159,9 @@ impl Client {
             }
         }
         let mut request = self.http.request(method, url).query(query);
+        if let Some(n) = revision {
+            request = request.header(reqwest::header::IF_MATCH, format!("\"{n}\""));
+        }
         if let Some(token) = &self.token {
             request = request.header(reqwest::header::AUTHORIZATION, token.clone());
         }
@@ -216,7 +229,24 @@ impl Client {
         &self,
         id: market_types::InstrumentId,
     ) -> Result<RegisterInstrument, ClientError> {
-        let response: RegisterInstrument = self
+        let detail = self.instrument_details(id).await?;
+        let response = RegisterInstrument {
+            uuid: detail.uuid,
+            price_scale: detail.price_scale,
+            quantity_scale: detail.quantity_scale,
+        };
+        let metadata = market_types::InstrumentMetadata::try_from(response.clone())
+            .map_err(|_| ClientError::Protocol)?;
+        if metadata.uuid != id {
+            return Err(ClientError::Protocol);
+        }
+        Ok(response)
+    }
+    pub async fn instrument_details(
+        &self,
+        id: market_types::InstrumentId,
+    ) -> Result<InstrumentDetails, ClientError> {
+        let d: InstrumentDetails = self
             .execute(
                 reqwest::Method::GET,
                 &["api", "v1", "instruments", &id.to_string()],
@@ -224,12 +254,109 @@ impl Client {
                 None,
             )
             .await?;
-        let metadata = market_types::InstrumentMetadata::try_from(response.clone())
-            .map_err(|_| ClientError::Protocol)?;
-        if metadata.uuid != id {
+        if d.uuid != id.to_string() || d.price_scale > 18 || d.quantity_scale > 18 {
             return Err(ClientError::Protocol);
         }
-        Ok(response)
+        Ok(d)
+    }
+    pub async fn register_with_candles(
+        &self,
+        m: &RegisterInstrument,
+        cfg: &market_types::Settings,
+    ) -> Result<RegisterInstrument, ClientError> {
+        let mut body = serde_json::json!(m);
+        body["candles"] = serde_json::json!(cfg);
+        self.execute(
+            reqwest::Method::POST,
+            &["api", "v1", "instruments"],
+            &[],
+            Some(self.body(&body)?),
+        )
+        .await
+    }
+    pub async fn configure_candles(
+        &self,
+        id: market_types::InstrumentId,
+        rev: u64,
+        cfg: &market_types::Settings,
+    ) -> Result<market_types::CandleSettings, ClientError> {
+        let bytes = self
+            .raw_if(
+                reqwest::Method::PUT,
+                &["api", "v1", "instruments", &id.to_string(), "candles"],
+                &[],
+                Some(self.body(cfg)?),
+                Some(rev),
+            )
+            .await?;
+        serde_json::from_slice(&bytes).map_err(|_| ClientError::Protocol)
+    }
+    pub async fn import_candles(
+        &self,
+        batch: &CandleBatch,
+    ) -> Result<serde_json::Value, ClientError> {
+        self.execute(
+            reqwest::Method::POST,
+            &["api", "v1", "candles"],
+            &[],
+            Some(self.body(batch)?),
+        )
+        .await
+    }
+    pub async fn candles(
+        &self,
+        id: market_types::InstrumentId,
+        query: &[(String, String)],
+    ) -> Result<serde_json::Value, ClientError> {
+        self.execute(
+            reqwest::Method::GET,
+            &["api", "v1", "candles", &id.to_string()],
+            query,
+            None,
+        )
+        .await
+    }
+    pub async fn rebuild_candles(
+        &self,
+        id: market_types::InstrumentId,
+        req: &Rebuild,
+    ) -> Result<serde_json::Value, ClientError> {
+        self.execute(
+            reqwest::Method::POST,
+            &["api", "v1", "candles", &id.to_string(), "rebuild"],
+            &[],
+            Some(self.body(req)?),
+        )
+        .await
+    }
+    pub async fn candle_job(&self, job: &str) -> Result<serde_json::Value, ClientError> {
+        self.execute(
+            reqwest::Method::GET,
+            &["api", "v1", "candles", "jobs", job],
+            &[],
+            None,
+        )
+        .await
+    }
+    pub async fn declare_coverage(
+        &self,
+        id: market_types::InstrumentId,
+        req: &DeclareCoverage,
+    ) -> Result<serde_json::Value, ClientError> {
+        self.execute(
+            reqwest::Method::PUT,
+            &[
+                "api",
+                "v1",
+                "storage",
+                "trades",
+                &id.to_string(),
+                "coverage",
+            ],
+            &[],
+            Some(self.body(req)?),
+        )
+        .await
     }
     pub async fn instruments(
         &self,
@@ -299,7 +426,7 @@ impl Client {
             || query.cursor.as_ref().is_some_and(|c| c.len() > 4096)
             || query.columns.as_ref().is_some_and(|c| {
                 c.is_empty()
-                    || c.len() > 6
+                    || c.len() > 8
                     || c.iter().any(|s| {
                         !matches!(
                             s.as_str(),
@@ -309,6 +436,8 @@ impl Client {
                                 | "quantity"
                                 | "side"
                                 | "trade_id"
+                                | "trade_type"
+                                | "sequence_id"
                         )
                     })
             })
@@ -408,14 +537,21 @@ impl Client {
     }
 }
 fn validate_rows(rows: &[ProjectedTrade], columns: &[String]) -> Result<(), ClientError> {
-    if columns.is_empty() || columns.len() > 6 {
+    if columns.is_empty() || columns.len() > 8 {
         return Err(ClientError::Protocol);
     }
     let mut names = std::collections::BTreeSet::new();
     for name in columns {
         if !matches!(
             name.as_str(),
-            "exchange_ts" | "receive_ts" | "price" | "quantity" | "side" | "trade_id"
+            "exchange_ts"
+                | "receive_ts"
+                | "price"
+                | "quantity"
+                | "side"
+                | "trade_id"
+                | "trade_type"
+                | "sequence_id"
         ) || !names.insert(name.as_str())
         {
             return Err(ClientError::Protocol);
@@ -429,6 +565,8 @@ fn validate_rows(rows: &[ProjectedTrade], columns: &[String]) -> Result<(), Clie
             ("quantity", r.quantity.is_some()),
             ("side", r.side.is_some()),
             ("trade_id", r.trade_id.is_some()),
+            ("trade_type", r.trade_type.is_some()),
+            ("sequence_id", r.sequence_id.is_some()),
         ] {
             if names.contains(name) != present {
                 return Err(ClientError::Protocol);
@@ -551,6 +689,9 @@ mod tests {
         assert_eq!(client.instrument(id).await.unwrap(), registration);
         assert!(client.instruments(1, None).await.unwrap().items.is_empty());
         let trade = market_protocol::TradeRecord {
+            trade_type: None,
+            alias: None,
+            sequence_id: None,
             exchange_ts: Decimal(0),
             receive_ts: Decimal(0),
             price: Decimal(i64::MIN),
@@ -700,6 +841,9 @@ mod tests {
         let command = WriteTrades {
             instrument_id: "019b2a1c-7f10-7000-8000-123456789abc".into(),
             trades: vec![TradeRecord {
+                trade_type: None,
+                alias: None,
+                sequence_id: None,
                 exchange_ts: Decimal(0),
                 receive_ts: Decimal(1),
                 price: Decimal(i64::MIN),

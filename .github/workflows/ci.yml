@@ -13,6 +13,10 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo test --workspace --all-features --locked
       - run: cargo build --workspace --release --locked
+      - name: Verify candle APIs and ZeroMQ console
+        run: python3 scripts/m9_smoke.py
+      - name: Check ZeroMQ admission and receiver recovery
+        run: python3 scripts/m9_pressure.py
       - name: Benchmark correctness smoke (not a performance gate)
         run: cargo run -p market-bench --release --locked -- --config benchmarks/scenarios/smoke.toml > target/benchmark-smoke.json
   docker:

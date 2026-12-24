@@ -24,6 +24,8 @@ pub enum Column {
     Quantity,
     Side,
     TradeId,
+    TradeType,
+    SequenceId,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Projection(u8);
@@ -94,6 +96,7 @@ pub struct ProjectedTrade {
     pub quantity: Option<i64>,
     pub side: Option<TradeSide>,
     pub trade_id: Option<String>,
+    pub execution: market_types::Execution,
 }
 impl ProjectedTrade {
     fn estimated_bytes(&self) -> Result<usize> {
@@ -666,6 +669,15 @@ impl TradeSnapshot {
             }
         }
         Ok(ProjectedBlock {
+            execution: if projection.contains(Column::TradeType)
+                || projection.contains(Column::SequenceId)
+            {
+                Some(std::cell::RefCell::new(crate::execution::Reader::open(
+                    &generation.directory,
+                )?))
+            } else {
+                None
+            },
             key: (generation_index, number),
             first: block.start,
             count: u64::from(block.count),
@@ -727,6 +739,7 @@ fn validate_block_offsets(bytes: &[u8], max_id: usize, prefix: u64) -> Result<(u
     ))
 }
 struct ProjectedBlock {
+    execution: Option<std::cell::RefCell<crate::execution::Reader>>,
     key: (usize, u64),
     first: u64,
     count: u64,
@@ -745,6 +758,9 @@ impl ProjectedBlock {
         )
         .map_err(|_| StorageError::Overflow)?;
         let mut result = ProjectedTrade::default();
+        if let Some(r) = &self.execution {
+            result.execution = r.borrow_mut().read(row)?;
+        }
         for (number, column) in COLUMNS.into_iter().enumerate() {
             if !projection.contains(column) {
                 continue;
@@ -822,6 +838,13 @@ fn project_ram(trade: &Trade, projection: Projection) -> Result<ProjectedTrade> 
         None
     };
     Ok(ProjectedTrade {
+        execution: if projection.contains(Column::TradeType)
+            || projection.contains(Column::SequenceId)
+        {
+            trade.execution.clone()
+        } else {
+            Default::default()
+        },
         exchange_ts: projection
             .contains(Column::ExchangeTs)
             .then_some(trade.exchange_ts().0),
@@ -928,6 +951,7 @@ mod tests {
         data[4] = vec![0, 2];
         data[5] = "ąX".as_bytes().to_vec();
         let mut block = ProjectedBlock {
+            execution: None,
             key: (0, 1),
             first: 100,
             count: 2,

@@ -1,4 +1,5 @@
 //! Configuration and bounded REST lifecycle.
+mod events;
 pub mod http;
 mod inspect;
 pub mod runtime;
@@ -14,6 +15,24 @@ use std::{
 };
 use thiserror::Error;
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Events {
+    pub zeromq: EventsConfig,
+}
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EventsConfig {
+    pub bind: String,
+    pub connect: String,
+    pub max_queue_messages: usize,
+    pub max_queue_bytes: usize,
+    pub max_frame_bytes: usize,
+    pub send_hwm: i32,
+    pub receive_hwm: i32,
+    pub send_timeout: DurationNs,
+    pub shutdown_timeout: DurationNs,
+}
 const DEFAULTS: &str = include_str!("../../../configs/default.toml");
 const MAX_CONFIG_BYTES: u64 = 1_048_576;
 
@@ -31,6 +50,7 @@ pub enum BootstrapError {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    pub events: Events,
     pub server: ServerConfig,
     pub storage: StorageConfig,
     pub datasets: DatasetsConfig,
@@ -57,6 +77,7 @@ pub struct ServerConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DatasetsConfig {
+    pub candles: market_storage::engine::candles::CandleConfig,
     pub trades: TradesConfig,
 }
 #[derive(Debug, Clone, Deserialize)]
@@ -152,6 +173,23 @@ impl Config {
     }
 
     pub fn validate(&self, token_present: bool) -> Result<(), BootstrapError> {
+        let e = &self.events.zeromq;
+        if e.max_queue_messages == 0
+            || e.max_queue_messages > 1000000
+            || e.max_queue_bytes < e.max_frame_bytes
+            || !(1024..=16_777_216).contains(&e.max_frame_bytes)
+            || e.send_timeout.get() / 1_000_000 > i32::MAX as u64
+            || e.bind.trim().is_empty()
+            || e.connect.trim().is_empty()
+            || e.send_hwm <= 0
+            || e.receive_hwm <= 0
+            || e.send_timeout.get() < 1000000
+            || e.shutdown_timeout.get() == 0
+            || self.datasets.candles.rebuild_workers > 128
+            || self.datasets.candles.max_pending_rebuilds > 65536
+        {
+            return Err(invalid("invalid event or worker budget"));
+        }
         for value in [
             self.server.max_request_bytes,
             self.server.max_response_bytes,
@@ -192,7 +230,7 @@ impl Config {
         }
         if !trades.enabled
             || trades.layout_version != 1
-            || trades.schema_version != 1
+            || trades.schema_version != 2
             || trades.format_version != 1
         {
             return Err(invalid(

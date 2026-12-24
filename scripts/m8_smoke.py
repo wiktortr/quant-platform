@@ -115,7 +115,7 @@ def main():
             request('/api/v1/storage/stats', status=401, auth=False)
             metadata = {'uuid': '019b2a1c-7f10-7000-8000-123456789abc', 'price_scale': 8, 'quantity_scale': 6}
             instrument = metadata['uuid']
-            request('/api/v1/instruments', metadata, status=201)
+            request('/api/v1/instruments', dict(metadata,candles={'mode':'hybrid','intervals':['1m','1h','4h']}), status=201)
             now = time.time_ns()
             rows = [{'exchange_ts': str(now + delta), 'receive_ts': '9223372036854775807',
                      'price': '-9223372036854775808', 'quantity': '1', 'side': 'unknown',
@@ -128,6 +128,17 @@ def main():
             assert request(path)['trades'] == sorted(rows, key=lambda row: int(row['exchange_ts']))
             request('/api/v1/storage/stats')
             assert request('/openapi.json') == json.loads((ROOT / 'docs/openapi.json').read_text())
+            deadline=time.monotonic()+10
+            while True:
+                lines=run('logs','--no-log-prefix','--no-color','--tail','100','market-event-console',compose=True).splitlines()
+                events=[json.loads(line) for line in lines if line.startswith('{')]
+                if len(events)>=12:
+                    break
+                assert time.monotonic()<deadline, 'event output missing'
+                time.sleep(.1)
+            assert sum(v['event']=='trade.accepted' for v in events)==3
+            assert sum(v['event']=='candle.aggregated' and v['data']['state']=='open' for v in events)==9
+            checks.append('ZeroMQ console received 3 trades and 9 open candles')
             run('stop', SERVICE, compose=True)
             state = json.loads(inspect(first, '{{json .State}}'))
             assert state['ExitCode'] == 0 and not state['OOMKilled'], state
@@ -137,7 +148,8 @@ def main():
             second = run('ps', '-q', SERVICE, compose=True)
             assert second != first, 'container was not replaced'
             base = 'http://' + run('port', SERVICE, '8080', compose=True)
-            assert request(f'/api/v1/instruments/{instrument}') == metadata
+            detail = request(f'/api/v1/instruments/{instrument}')
+            assert detail.pop('candles')['mode']=='hybrid' and detail==metadata
             assert request(path)['trades'] == sorted(rows, key=lambda row: int(row['exchange_ts']))
             mounts = json.loads(inspect(second, '{{json .Mounts}}'))
             assert next(m['Name'] for m in mounts if m['Destination'] == '/var/lib/mdse') == volume

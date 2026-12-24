@@ -23,6 +23,7 @@ pub fn write_raw_columns(directory: &Path, buffer: &ColumnBuffer) -> Result<()> 
     for offset in &buffer.offsets {
         offsets.write_all(&offset.to_le_bytes())?;
     }
+    crate::execution::write(directory, buffer, 0, true, false)?;
     Ok(())
 }
 
@@ -98,7 +99,7 @@ mod tests {
                 .flat_map(u64::to_le_bytes)
                 .collect::<Vec<_>>()
         );
-        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 7);
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 13);
     }
 
     #[test]

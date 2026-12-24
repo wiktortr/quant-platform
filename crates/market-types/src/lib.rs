@@ -1,4 +1,6 @@
 //! Validated, transport-independent trade domain. No identifiers are generated.
+mod candles;
+pub use candles::*;
 use std::{fmt, str::FromStr};
 use thiserror::Error;
 use uuid::{Uuid, Variant};
@@ -17,6 +19,8 @@ pub enum DomainError {
     InvalidSide,
     #[error("invalid signed 64-bit decimal value")]
     InvalidInteger,
+    #[error("invalid trade type")]
+    InvalidType,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -110,6 +114,7 @@ pub struct Trade {
     quantity: FixedPoint,
     side: TradeSide,
     trade_id: String,
+    pub execution: Execution,
 }
 impl Trade {
     pub fn new(
@@ -136,7 +141,12 @@ impl Trade {
             quantity,
             side,
             trade_id,
+            execution: Execution::default(),
         })
+    }
+    pub fn with_execution(mut self, e: Execution) -> Self {
+        self.execution = e;
+        self
     }
     pub fn exchange_ts(&self) -> Timestamp {
         self.exchange_ts

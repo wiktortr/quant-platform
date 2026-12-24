@@ -29,7 +29,7 @@ shutdown_timeout = "30s"
 [datasets.trades]
 enabled = true
 layout_version = 1
-schema_version = 1
+schema_version = 2
 format_version = 1
 max_trade_id_bytes = 256
 
@@ -73,3 +73,25 @@ format = "json"
 
 [metrics]
 enabled = true
+
+[datasets.candles]
+enabled = true
+max_intervals_per_instrument = 16
+close_tick = "250ms"
+max_pending_rebuilds = 128
+rebuild_workers = 1
+partition_interval = "30d"
+retention_enabled = false
+retention_duration = "365d"
+compression_delay = "2h"
+
+[events.zeromq]
+bind = "tcp://127.0.0.1:5556"
+connect = "tcp://127.0.0.1:5556"
+max_queue_messages = 100000
+max_queue_bytes = 67108864
+max_frame_bytes = 65536
+send_hwm = 256
+receive_hwm = 256
+send_timeout = "100ms"
+shutdown_timeout = "5s"

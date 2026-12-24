@@ -7,6 +7,7 @@ mod compression;
 mod config;
 pub mod engine;
 mod error;
+mod execution;
 mod filesystem;
 mod index;
 pub mod inspection;

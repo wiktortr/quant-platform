@@ -4,6 +4,16 @@ use std::collections::{BTreeMap, BTreeSet};
 fn text(n: u64) -> String {
     n.to_string()
 }
+fn execution_bytes(
+    s: &InspectionSegment,
+    include_index: bool,
+) -> Result<u64, market_storage::StorageError> {
+    s.metadata
+        .committed_rows
+        .checked_mul(if include_index { 22 } else { 18 })
+        .and_then(|n| n.checked_add(s.metadata.label_bytes))
+        .ok_or(market_storage::StorageError::Overflow)
+}
 pub(crate) fn logical(s: &InspectionSegment) -> Result<u64, market_storage::StorageError> {
     s.metadata
         .columns
@@ -12,7 +22,8 @@ pub(crate) fn logical(s: &InspectionSegment) -> Result<u64, market_storage::Stor
             n.checked_add(c.original_bytes)
                 .ok_or(market_storage::StorageError::Overflow)
         })?
-        .checked_add(s.buffered_bytes)
+        .checked_add(execution_bytes(s, false)?)
+        .and_then(|n| n.checked_add(s.buffered_bytes))
         .ok_or(market_storage::StorageError::Overflow)
 }
 pub(crate) fn physical(s: &InspectionSegment) -> Result<u64, market_storage::StorageError> {
@@ -23,7 +34,9 @@ pub(crate) fn physical(s: &InspectionSegment) -> Result<u64, market_storage::Sto
         .try_fold(s.metadata.trade_id_offsets.data_bytes, |n, c| {
             n.checked_add(c.data_bytes)
                 .ok_or(market_storage::StorageError::Overflow)
-        })
+        })?
+        .checked_add(execution_bytes(s, true)?)
+        .ok_or(market_storage::StorageError::Overflow)
 }
 pub(crate) fn segment(s: &InspectionSegment) -> Result<Value, market_storage::StorageError> {
     let m = &s.metadata;
@@ -41,8 +54,28 @@ pub(crate) fn segment(s: &InspectionSegment) -> Result<Value, market_storage::St
             n.checked_add(c.data_bytes)
                 .ok_or(market_storage::StorageError::Overflow)
         })?;
+    let extra = execution_bytes(s, false)?;
+    let original = original
+        .checked_add(extra)
+        .ok_or(market_storage::StorageError::Overflow)?;
+    let encoded = encoded
+        .checked_add(extra)
+        .ok_or(market_storage::StorageError::Overflow)?;
     let mut columns=m.columns.iter().map(|(name,c)|json!({"name":name,"type":if name=="side"{"u8"}else if name=="trade_id"{"utf8"}else{"i64"},"original_bytes":text(c.original_bytes),"encoded_bytes":text(c.data_bytes),"codec":m.codec})).collect::<Vec<_>>();
     columns.push(json!({"name":"trade_id.offsets","type":"u64","original_bytes":text(m.trade_id_offsets.original_bytes),"encoded_bytes":text(m.trade_id_offsets.data_bytes),"codec":"none"}));
+    let n = m.committed_rows;
+    let wide = n
+        .checked_mul(8)
+        .ok_or(market_storage::StorageError::Overflow)?;
+    for (name, kind, size) in [
+        ("trade_type", "u8", n),
+        ("sequence_id.validity", "u8", n),
+        ("sequence_id", "u64", wide),
+        ("trade_type_raw.offsets", "u64", wide),
+        ("trade_type_raw", "utf8", m.label_bytes),
+    ] {
+        columns.push(json!({"name":name,"type":kind,"original_bytes":text(size),"encoded_bytes":text(size),"codec":"none"}));
+    }
     Ok(
         json!({"id":format!("{:06}",s.sequence),"partition":s.partition.name(),"generation":m.generation,"layout_version":1,"format_version":m.format_version,"schema_version":m.schema_version,"state":if s.corrupted {"corrupted"}else{&m.state},"compression_state":s.compression_state,
         "created_at":m.created_at_ns.to_string(),"sealed_at":m.sealed_at_ns.map(|n|n.to_string()),"committed_rows":text(m.committed_rows),"buffered_rows":text(s.buffered_rows),"row_count":text(m.committed_rows.checked_add(s.buffered_rows).ok_or(market_storage::StorageError::Overflow)?),"min_exchange_ts":s.min.map(|n|n.to_string()),"max_exchange_ts":s.max.map(|n|n.to_string()),"sorted":m.sorted,

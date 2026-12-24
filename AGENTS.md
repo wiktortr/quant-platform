@@ -6,7 +6,7 @@ Market Data Storage Engine (MDSE).
 High-performance specialized market data storage engine in Rust.
 
 Implemented baseline: MDSE v2, M1–M8 (Storage Engine MVP).
-Next milestone: M9 — MDSE v3 time candles. Keep v2 working throughout.
+M9 — MDSE v3 time candles implemented and verified locally. See docs/milestones/m9.md for validation status.
 
 ## Mandatory reading
 
@@ -25,15 +25,16 @@ Before modifying the repository, read:
 11. docs/milestones/m9.md
 12. docs/candles-v3/ (all contracts, acceptance cases and examples)
 
-Treat C01–C10 and T01–T10 as M9 scope. Distinguish proposed contracts
-from shipped behavior. Resolve open compatibility decisions in ADR 0016
-before implementing affected changes. Examples are fixtures, not runtime defaults.
+Treat C01–C11 and T01–T11 as M9 scope. Distinguish proposed contracts
+from shipped behavior. Follow ADR 0016 for M9. Extend instrument metadata directly.
+Preserve existing authentication and defer new authorization work.
+Provider synchronization and format upgrades belong to separate future tools. Examples are fixtures, not runtime defaults.
 
 ## Non-negotiable requirements
 
 - Rust stable and Cargo Workspace.
 - Single-node architecture.
-- Trades plus M9 trade-price time candles only. No exchange connector, push transport or separate aggregation service.
+- Trades plus M9 trade-price time candles only. No exchange connector or separate aggregation service.
 - No PostgreSQL or external metadata database.
 - No WAL.
 - Instrument identity is UUID v7.
@@ -51,7 +52,8 @@ before implementing affected changes. Examples are fixtures, not runtime default
 - Use segment generations and CURRENT for safe replacement.
 - REST API is the initial network transport.
 - Storage inspection endpoints are mandatory.
-- ZeroMQ is a future transport, not an MVP dependency.
+- M9 requires ZeroMQ events for accepted trades, direct imports and every open or closed derived update. See ADR 0017.
+- market-data-server sends events to market-event-console, which prints each message to stdout. Keep ZeroMQ outside market-storage.
 - Storage engine must remain transport-independent.
 - All buffers and queues must be bounded.
 - Configuration through TOML files and environment variables.
@@ -70,7 +72,7 @@ before implementing affected changes. Examples are fixtures, not runtime default
 - Do not panic during normal error handling.
 - Do not use unwrap/expect on external input.
 - Do not use unbounded channels or unbounded query buffers.
-- Preserve backward compatibility with published storage formats.
+- M9 starts on an empty data root. Reopen current data safely and reject unsupported formats without modification. No v2 migration or legacy reader is required.
 - Never silently ignore corrupted records or segments.
 - Do not claim durability that is not implemented.
 - Do not claim benchmark results that have not been measured.
@@ -101,8 +103,7 @@ Before completing a milestone, run where applicable:
 
 If a command cannot be executed, report the reason.
 
-M9 also requires T01–T10, a v2 data-copy upgrade test, legacy client
-regression checks, matching OpenAPI and Rust client, CI, Docker Compose
+M9 also requires T01–T11, fresh initialization, current-format restart checks, matching OpenAPI and Rust client, CI, Docker Compose
 and measured comparisons against aggregation off.
 
 ## Architecture changes

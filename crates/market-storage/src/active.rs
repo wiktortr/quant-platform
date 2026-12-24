@@ -102,6 +102,8 @@ impl ActiveSegment {
         fault: &mut impl FnMut(Boundary) -> Result<()>,
     ) -> Result<()> {
         let mut next = self.metadata.clone();
+        next.label_bytes =
+            crate::execution::write(&self.directory, buffer, next.label_bytes, false, sync)?;
         next.committed_rows = next
             .committed_rows
             .checked_add(buffer.len() as u64)

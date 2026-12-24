@@ -1,7 +1,7 @@
 # Market Data Storage Engine
 
-Implemented specification v2.0.
-Status: M8 — single-node Storage Engine MVP implemented locally, including
+MDSE v3 adds [time candles and event delivery](docs/milestones/m9.md).
+The M8 baseline includes
 non-root Docker/Compose deployment and verified persistent container replacement.
 See [M8 report](docs/milestones/m8.md), [deployment guide](docs/deployment.md),
 [coverage](docs/reports/coverage-final-2026-12-23.md) and
@@ -11,21 +11,54 @@ Hosted CI execution and production capacity certification are not claimed.
 [Final M1–M8 verification](docs/reports/final-verification-2026-12-23.md) records
 follow-up fixes and fresh cross-platform checks.
 
-## Next milestone
+## M9 time candles
 
-[M9 — time candles](docs/milestones/m9.md) plans direct OHLCV imports without
+[M9 — time candles](docs/milestones/m9.md) supports direct OHLCV imports without
 trades and live per-instrument aggregation visible through REST before flush.
 The [v3 requirements](docs/candles-v3/README.md) include source selection,
-quality, revisions and recovery. The commands, OpenAPI and configuration below
-describe v2. The current server rejects the new configuration keys.
+quality, revisions and recovery. [ADR 0016](docs/decisions/0016-m9-time-candles.md) assumes an empty root on
+first deployment and an updated client. Format upgrades and periodic provider
+synchronization belong to separate future tools.
+
+The server sends [ZeroMQ messages](docs/candles-v3/events.md) for accepted
+trades, direct imports and every open or closed aggregate update. A separate
+market-event-console process prints them to stdout.
+
+Use an empty storage directory on first deployment. Start the console and
+server in separate terminals. The console receives JSON lines even when
+candle aggregation is off. A stopped receiver can eventually block writes.
+
+```sh
+cargo build --workspace --release --locked
+target/release/market-event-console
+# In another terminal
+target/release/market-data-server --config configs/default.toml
+```
+
+With a fresh server, register a hybrid instrument, import a snapshot, then
+read the minute without needing any trades.
+
+```sh
+base=http://127.0.0.1:8080/api/v1
+id=019b2a1c-7f10-7000-8000-123456789abc
+curl --fail "$base/instruments" -H 'Content-Type: application/json' -d '{
+  "uuid":"019b2a1c-7f10-7000-8000-123456789abc","price_scale":2,"quantity_scale":0,
+  "candles":{"mode":"hybrid","intervals":["1m","1h","4h"],"allowed_lateness":"5s"}}'
+curl --fail "$base/candles" -H 'Content-Type: application/json' --data-binary @docs/candles-v3/examples/direct.json
+curl --fail "$base/candles/$id?interval=1m&from=1797465600000000000&to=1797465660000000000"
+```
+
+For a disposable test with synthetic historical trades, corrections, restart
+and event validation run `python3 scripts/m9_smoke.py`. It disables trade
+expiry in the temporary server only. See the [measurements](benchmarks/results/m9/report.md)
+and [operator guide](docs/deployment.md) before choosing limits.
 
 ## Purpose
 
 Build a specialized, resource-efficient market data storage engine
 in Rust as the foundation of a future quantitative trading platform.
 
-The first release focuses exclusively on storage and retrieval of
-trade events.
+The server stores trades, imports OHLCV snapshots and derives UTC time candles.
 
 ## Design
 

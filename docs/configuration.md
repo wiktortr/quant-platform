@@ -149,7 +149,7 @@ For Docker, bind the server to 0.0.0.0 inside the container.
 Publish its port to localhost by default.
 Supply authentication or explicitly configure an isolated trusted network.
 
-Do not add PostgreSQL, Redis, Kafka or ZeroMQ services.
+Do not add PostgreSQL, Redis or Kafka. M9 adds the console receiver.
 
 Launch from the repository root after setting MARKET_API_TOKEN:
 
@@ -263,9 +263,9 @@ mapping together if overriding the listener. RAM/CPU/PID/FD/stop/log limits are
 container examples, distinct from engine managed budgets. See [deployment and
 verified smoke commands](deployment.md).
 
-## 16. M9 candle configuration (planned)
+## 16. M9 candle configuration
 
-The current parser rejects these keys. The [global fragment](candles-v3/examples/config-fragment.toml)
+The [global fragment](candles-v3/examples/config-fragment.toml)
 illustrates startup TOML with the usual environment precedence, including
 MARKET__DATASETS__CANDLES__CLOSE_TICK=250ms. Its example values enable production,
 cap intervals at 16 per UUID, tick every 250ms, bound pending rebuilds at 128
@@ -280,11 +280,27 @@ off, revision 0 and no intervals. No global interval list applies. Modes are
 off, direct (imports), derived (trades) and hybrid (both). Only off permits
 an empty list. Support 1m, 5m, 15m, 30m, 1h, 4h, 12h, 1d and 1w. Normalize
 60m to 1h before duplicate checks. Reject calendar months, nonpositive,
-overflowing or excessive intervals. The proposed allowed_lateness is 5s.
+overflowing or excessive intervals. The default allowed_lateness is 5s.
 
 Serialize changes with writes. For newly enabled derived intervals replay the
 current window from one snapshot and apply subsequent changes once. Mark an
 incomplete start partial or unverified. Older history requires explicit rebuild.
-Removal preserves history and marks interrupted windows closed, partial,
+Removal preserves history and marks interrupted derived windows closed, partial,
 reason=disabled. Re-enable by recomputing the current derived window.
 See [ADR 0016](decisions/0016-m9-time-candles.md) for direct revision handling.
+
+## 17. M9 ZeroMQ settings
+
+See [example values](candles-v3/examples/config-fragment.toml). The server
+binds PUSH and the console connects PULL. Both use the TOML and MARKET__
+precedence rules. Override MARKET__EVENTS__ZEROMQ__BIND on the server and
+MARKET__EVENTS__ZEROMQ__CONNECT on the console for Compose. Candle mode off
+still emits accepted trades. The embedded storage library needs no sockets.
+
+Validate endpoints, positive finite limits and checked allocation sizes.
+Bound the application queue by messages and bytes, socket queues by their
+respective high-water marks and each frame by max_frame_bytes. Include
+in-flight encoding, queue reservations and receiver memory in capacity plans.
+Reject impossible single-event configurations. A batch that can never fit
+the configured publication budget needs a smaller batch (413 BATCH_TOO_LARGE).
+Temporary contention returns 429 BACKPRESSURE. The defaults are starting points for capacity tests.

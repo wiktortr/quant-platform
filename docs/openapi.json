@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MDSE REST API",
-    "version": "1.0.0",
-    "description": "Phase 1, trades only. Optional bearer authentication; required unless explicitly opted out for non-loopback deployment. Limits come from validated TOML/environment configuration. No WAL or crash-safe buffered acknowledgements."
+    "version": "1.1.0",
+    "description": "MDSE trades and time candles. Buffered visibility, single writer, optional bearer authentication."
   },
   "servers": [
     {
@@ -33,114 +33,37 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "200": {
             "description": "Success",
@@ -153,14 +76,7 @@
             }
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [],
@@ -169,7 +85,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RegisterInstrument"
+                "$ref": "#/components/schemas/Registration"
               }
             }
           }
@@ -190,124 +106,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [
@@ -344,130 +176,46 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RegisterInstrument"
+                  "$ref": "#/components/schemas/InstrumentDetails"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [
@@ -501,124 +249,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [],
@@ -650,124 +314,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [
@@ -852,124 +432,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": []
@@ -991,124 +487,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": []
@@ -1130,124 +542,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [
@@ -1281,124 +609,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [
@@ -1474,124 +718,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [
@@ -1717,124 +877,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [
@@ -1960,124 +1036,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [
@@ -2129,124 +1121,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [],
@@ -2278,124 +1186,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [],
@@ -2418,131 +1242,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine shutting down, failed or critically degraded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/Health"
-                    },
-                    {
-                      "$ref": "#/components/schemas/Error"
-                    }
-                  ]
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         },
         "parameters": [],
@@ -2565,124 +1298,40 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error405"
           }
         }
       }
@@ -2703,121 +1352,1222 @@
             }
           },
           "400": {
-            "description": "Invalid input or cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Bearer authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Instrument, segment or route not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Metadata conflict or stale visibility cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error409"
           },
           "413": {
-            "description": "Request, batch or response byte bound exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error413"
           },
           "415": {
-            "description": "Content-Type must be application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid trade or expired batch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "429": {
-            "description": "Request/query/flush/memory/queue backpressure",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
-            "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
           },
           "503": {
-            "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
           "507": {
-            "description": "Insufficient storage",
+            "$ref": "#/components/responses/Error507"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          }
+        }
+      }
+    },
+    "/api/v1/instruments/{uuid}/candles": {
+      "put": {
+        "operationId": "configureCandles",
+        "parameters": [
+          {
+            "name": "uuid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error507"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "200": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/CandleConfig"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandleSettings"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/candles": {
+      "post": {
+        "operationId": "importCandles",
+        "parameters": [],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error507"
           },
           "405": {
-            "description": "Method not allowed",
+            "$ref": "#/components/responses/Error405"
+          },
+          "200": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandleBatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/candles/{uuid}": {
+      "get": {
+        "operationId": "getCandles",
+        "parameters": [
+          {
+            "name": "uuid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          },
+          {
+            "name": "interval",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "source",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "direct",
+                "derived",
+                "effective"
+              ]
+            },
+            "in": "query"
+          },
+          {
+            "name": "include_open",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query"
+          },
+          {
+            "name": "strict",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query"
+          },
+          {
+            "name": "columns",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error507"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandlePage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/candles/{uuid}/rebuild": {
+      "post": {
+        "operationId": "rebuildCandles",
+        "parameters": [
+          {
+            "name": "uuid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error507"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "job_id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rebuild"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/candles/jobs/{job_id}": {
+      "get": {
+        "operationId": "candleJob",
+        "parameters": [
+          {
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error507"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandleJob"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/storage/trades/{uuid}/coverage": {
+      "put": {
+        "operationId": "declareCoverage",
+        "parameters": [
+          {
+            "name": "uuid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error507"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Coverage"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/storage/candles/{uuid}/stats": {
+      "get": {
+        "operationId": "inspectCandleStats",
+        "parameters": [
+          {
+            "name": "uuid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          },
+          {
+            "name": "interval",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "source",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "direct",
+                "derived"
+              ]
+            },
+            "in": "query"
+          },
+          {
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "partition",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "compressed",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query"
+          },
+          {
+            "name": "compression_state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error507"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandleStats"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/storage/candles/{uuid}/partitions": {
+      "get": {
+        "operationId": "inspectCandlePartitions",
+        "parameters": [
+          {
+            "name": "uuid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          },
+          {
+            "name": "interval",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "source",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "direct",
+                "derived"
+              ]
+            },
+            "in": "query"
+          },
+          {
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "partition",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "compressed",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query"
+          },
+          {
+            "name": "compression_state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error507"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "segment_count": {
+                            "type": "integer"
+                          },
+                          "committed_rows": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "segment_count",
+                          "committed_rows"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/storage/candles/{uuid}/segments": {
+      "get": {
+        "operationId": "inspectCandleSegments",
+        "parameters": [
+          {
+            "name": "uuid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          },
+          {
+            "name": "interval",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "source",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "direct",
+                "derived"
+              ]
+            },
+            "in": "query"
+          },
+          {
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "partition",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "compressed",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query"
+          },
+          {
+            "name": "compression_state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error507"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CandleSegment"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/storage/candles/{uuid}/partitions/{partition}/segments/{segment}": {
+      "get": {
+        "operationId": "inspectCandleSegment",
+        "parameters": [
+          {
+            "name": "uuid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          },
+          {
+            "name": "partition",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          },
+          {
+            "name": "segment",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          },
+          {
+            "name": "interval",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "source",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "direct",
+                "derived"
+              ]
+            },
+            "in": "query"
+          },
+          {
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "partition",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "compressed",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query"
+          },
+          {
+            "name": "compression_state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error507"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandleSegment"
                 }
               }
             }
@@ -2896,6 +2646,18 @@
             "type": "string",
             "minLength": 1,
             "description": "UTF-8 byte length bounded by configured max_trade_id_bytes; quantity must be positive."
+          },
+          "trade_type": {
+            "type": "string"
+          },
+          "sequence_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
           }
         },
         "required": [
@@ -2903,7 +2665,6 @@
           "receive_ts",
           "price",
           "quantity",
-          "side",
           "trade_id"
         ],
         "additionalProperties": false
@@ -2943,6 +2704,15 @@
             "type": "string",
             "minLength": 1,
             "description": "UTF-8 byte length bounded by configured max_trade_id_bytes; quantity must be positive."
+          },
+          "trade_type": {
+            "type": "string"
+          },
+          "sequence_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [],
@@ -3070,7 +2840,9 @@
                 "price",
                 "quantity",
                 "side",
-                "trade_id"
+                "trade_id",
+                "trade_type",
+                "sequence_id"
               ]
             }
           },
@@ -3655,6 +3427,17 @@
           },
           "disk_measurement": {
             "type": "string"
+          },
+          "input_revision": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "retention_blocked": {
+            "type": "boolean"
+          },
+          "candle_windows": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
           }
         },
         "required": [
@@ -3690,7 +3473,10 @@
               "properties": {
                 "name": {
                   "type": "string",
-                  "const": "trades"
+                  "enum": [
+                    "trades",
+                    "candles"
+                  ]
                 },
                 "layout_version": {
                   "type": "integer",
@@ -3792,6 +3578,917 @@
           "next_cursor"
         ],
         "additionalProperties": false
+      },
+      "CandleSettings": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "direct",
+              "derived",
+              "hybrid"
+            ]
+          },
+          "intervals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowed_lateness": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "intervals"
+        ],
+        "additionalProperties": false
+      },
+      "CandleConfig": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "direct",
+              "derived",
+              "hybrid"
+            ]
+          },
+          "intervals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowed_lateness": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "effective_from_ns": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "intervals",
+          "allowed_lateness",
+          "revision",
+          "effective_from_ns"
+        ],
+        "additionalProperties": false
+      },
+      "Registration": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Canonical lowercase RFC UUID v7.",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "price_scale": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18
+          },
+          "quantity_scale": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18
+          },
+          "candles": {
+            "$ref": "#/components/schemas/CandleSettings"
+          }
+        },
+        "required": [
+          "uuid",
+          "price_scale",
+          "quantity_scale"
+        ],
+        "additionalProperties": false
+      },
+      "InstrumentDetails": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Canonical lowercase RFC UUID v7.",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "price_scale": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18
+          },
+          "quantity_scale": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18
+          },
+          "candles": {
+            "$ref": "#/components/schemas/CandleConfig"
+          }
+        },
+        "required": [
+          "uuid",
+          "price_scale",
+          "quantity_scale",
+          "candles"
+        ],
+        "additionalProperties": false
+      },
+      "Direct": {
+        "type": "object",
+        "properties": {
+          "start_ts": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "open": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "close": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "high": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "low": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "volume": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "coverage": {
+            "type": "string",
+            "enum": [
+              "partial",
+              "unverified",
+              "complete"
+            ]
+          },
+          "trade_count": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by_type": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "volume": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "trade_count": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "buy_count": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "buy_volume": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "sell_count": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "sell_volume": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "unknown_count": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "unknown_volume": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                }
+              },
+              "required": [
+                "volume",
+                "trade_count",
+                "buy_count",
+                "buy_volume",
+                "sell_count",
+                "sell_volume",
+                "unknown_count",
+                "unknown_volume"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "buy_count": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "buy_volume": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sell_count": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sell_volume": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unknown_count": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unknown_volume": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "correction_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "start_ts",
+          "open",
+          "close",
+          "high",
+          "low",
+          "volume",
+          "state",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "Candle": {
+        "type": "object",
+        "properties": {
+          "start_ts": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "open": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "close": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "high": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "low": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "volume": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "coverage": {
+            "type": "string",
+            "enum": [
+              "partial",
+              "unverified",
+              "complete"
+            ]
+          },
+          "trade_count": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by_type": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "volume": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "trade_count": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "buy_count": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "buy_volume": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "sell_count": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "sell_volume": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "unknown_count": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                },
+                "unknown_volume": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+$"
+                }
+              },
+              "required": [
+                "volume",
+                "trade_count",
+                "buy_count",
+                "buy_volume",
+                "sell_count",
+                "sell_volume",
+                "unknown_count",
+                "unknown_volume"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "buy_count": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "buy_volume": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sell_count": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sell_volume": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unknown_count": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unknown_volume": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interval": {
+            "type": "string"
+          },
+          "end_ts": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "derived"
+            ]
+          },
+          "delta_volume": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "interval",
+          "start_ts",
+          "end_ts",
+          "source",
+          "revision",
+          "coverage",
+          "state",
+          "stale"
+        ],
+        "additionalProperties": false
+      },
+      "CandleBatch": {
+        "type": "object",
+        "properties": {
+          "instrument_id": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "candles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Direct"
+            }
+          }
+        },
+        "required": [
+          "instrument_id",
+          "interval",
+          "candles"
+        ],
+        "additionalProperties": false
+      },
+      "ImportResult": {
+        "type": "object",
+        "properties": {
+          "inserted": {
+            "type": "integer"
+          },
+          "updated": {
+            "type": "integer"
+          },
+          "unchanged": {
+            "type": "integer"
+          },
+          "durability": {
+            "type": "string",
+            "enum": [
+              "buffered"
+            ]
+          }
+        },
+        "required": [
+          "inserted",
+          "updated",
+          "unchanged",
+          "durability"
+        ],
+        "additionalProperties": false
+      },
+      "CandlePage": {
+        "type": "object",
+        "properties": {
+          "instrument_id": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Candle"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "instrument_id",
+          "interval",
+          "items",
+          "next_cursor",
+          "warnings"
+        ],
+        "additionalProperties": false
+      },
+      "Coverage": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "partial",
+              "unverified",
+              "complete"
+            ]
+          },
+          "evidence_id": {
+            "type": "string"
+          },
+          "input_revision": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "status",
+          "evidence_id",
+          "input_revision"
+        ],
+        "additionalProperties": false
+      },
+      "Rebuild": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "dry_run": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "interval"
+        ],
+        "additionalProperties": false
+      },
+      "CandleJob": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "partial",
+              "failed"
+            ]
+          },
+          "changed": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "error": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "CandleStats": {
+        "type": "object",
+        "properties": {
+          "input_revision": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "retention_blocked": {
+            "type": "boolean"
+          },
+          "windows": {
+            "type": "integer"
+          },
+          "open": {
+            "type": "integer"
+          },
+          "closed": {
+            "type": "integer"
+          },
+          "stale": {
+            "type": "integer"
+          },
+          "needs_backfill": {
+            "type": "integer"
+          },
+          "physical_versions": {
+            "type": "integer"
+          },
+          "segments": {
+            "type": "integer"
+          },
+          "last_close": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "close_lag_ns": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "input_revision",
+          "retention_blocked",
+          "windows",
+          "open",
+          "closed",
+          "stale",
+          "needs_backfill",
+          "physical_versions",
+          "segments",
+          "last_close",
+          "close_lag_ns"
+        ],
+        "additionalProperties": false
+      },
+      "CandleSegment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "derived"
+            ]
+          },
+          "partition": {
+            "type": "string"
+          },
+          "generation": {
+            "type": "integer"
+          },
+          "committed_rows": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "compressed": {
+            "type": "boolean"
+          },
+          "min_start_ts": {
+            "type": "integer"
+          },
+          "max_start_ts": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "interval",
+          "source",
+          "partition",
+          "generation",
+          "committed_rows",
+          "bytes",
+          "compressed",
+          "min_start_ts",
+          "max_start_ts"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "responses": {
+      "Error400": {
+        "description": "Invalid input or cursor",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "Bearer authentication required",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "Instrument, segment or route not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error409": {
+        "description": "Metadata conflict or stale visibility cursor",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error413": {
+        "description": "Request, batch or response byte bound exceeded",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error415": {
+        "description": "Content-Type must be application/json",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error422": {
+        "description": "Invalid trade or expired batch",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error429": {
+        "description": "Request/query/flush/memory/queue backpressure",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error500": {
+        "description": "Storage I/O, corruption or partial write; PARTIAL_WRITE includes exact accepted input prefix and rejected count",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error503": {
+        "description": "Engine unavailable, shutting down or request timeout; write acceptance may be uncertain",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error507": {
+        "description": "Insufficient storage",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error405": {
+        "description": "Method not allowed",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error412": {
+        "description": "Stale or missing If-Match",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error428": {
+        "description": "Stale or missing If-Match",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
     }
   }

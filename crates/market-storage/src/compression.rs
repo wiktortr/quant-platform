@@ -241,7 +241,10 @@ pub(crate) fn build(
     index.sync_all()?;
     drop(index);
     drop(compressor);
-    for name in ["trade_id.offsets", "time.idx", "integrity.idx"] {
+    for name in ["trade_id.offsets", "time.idx", "integrity.idx"]
+        .into_iter()
+        .chain(crate::execution::FILES)
+    {
         fs::copy(source.join(name), stage.join(name))?;
     }
     let bytes = out

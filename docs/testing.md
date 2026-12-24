@@ -331,9 +331,9 @@ The completed Large variant and deliberately interrupted default-size attempt ar
 preserved in the [supplementary benchmark report](../benchmarks/results/2026-12-23/report.md).
 They do not change Rust test counts or inflate coverage counters.
 
-## 19. M9 acceptance (planned)
+## 19. M9 acceptance
 
-Run every [T01–T10 scenario](candles-v3/acceptance.md) in isolated roots.
+Run every [T01–T11 scenario](candles-v3/acceptance.md) in isolated roots.
 Use scales 2 and 0, controlled UTC starting 2026-12-17 00:01:01 and 5s lateness.
 Feed [unordered trades](candles-v3/examples/trades.json) and compare
 [expected values](candles-v3/examples/expected.json) through 04:00:05.
@@ -347,8 +347,44 @@ Test [direct import](candles-v3/examples/direct.json) separately before hybrid.
 - T07 selects 50 then 10 after coverage confirmation. Never return 60.
 - T08 interrupts both sides of CURRENT and the gap between trade flush and
   derived publication. Exercise retention holds and unsafe replay refusal.
-- T09–T10 cover stale cursors, inspection, 401/403, OpenAPI, client compatibility,
+- T09–T10 cover stale cursors, inspection, external corrections, OpenAPI, SDK behavior,
   stopped workers, concurrent reads and exhaustion without lost intervals.
 
-Also run the [v2 copy rehearsal](deployment.md), workspace gates, CI and
-Compose checks. Preserve the v2 regression suite and report actual evidence.
+Test [fresh initialization and restart](deployment.md) and rejection of an
+unsupported version without data modification. Run workspace gates, existing
+authentication regressions, CI and Compose checks. Use synthetic provider
+requests without an external service. Report actual evidence.
+
+### T11 — ZeroMQ through the console
+
+Use a real PUSH/PULL pair and capture bounded stdout with deadlines. Start
+a controlled clock at 00:00:30 UTC, hold flush and submit the first two
+[fixture trades](candles-v3/examples/trades.json) with receive times adjusted
+to the clock. Expect two trade events, six open updates across 1m, 1h and
+4h, then three closed events by 04:00:05 with no further trades. Check
+intermediate volumes 4 and 6, final open 10000 and close 10500 in every
+interval. Assert exact decimal strings, full statistics, ordering per UUID
+and one JSON object per line. Exercise the remaining [T11 cases](candles-v3/acceptance.md)
+and confirm no duplicate notifications from flush or compression.
+
+Test receiver absence, slow stdout, bounded retries, pressure recovery,
+oversized and invalid frames, partial acceptance and shutdown timeout.
+Check rejected records produce no messages. Repeat the normal flow in CI
+with both Compose services. Distinguish socket sends from observed stdout.
+
+### Reproduce M9 locally
+
+```sh
+cargo test -p market-storage --test m9
+cargo test -p market-data-server --test rest
+cargo build --workspace --release --locked
+python3 scripts/m9_smoke.py
+python3 scripts/m9_pressure.py
+python3 -m unittest scripts.m8_smoke -v
+docker build --tag mdse:m9-local --file infrastructure/docker/market-data-server/Dockerfile .
+python3 scripts/m8_smoke.py --image mdse:m9-local
+```
+
+The Python checks need loopback sockets. The pressure test uses an eight-frame
+queue and delays startup of the consumer. The benchmark runner has a separate
+configuration and never uses an operator's data directory.

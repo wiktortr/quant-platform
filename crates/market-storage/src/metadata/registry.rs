@@ -23,6 +23,7 @@ struct LayoutMetadata {
 #[serde(deny_unknown_fields)]
 struct InstrumentFile {
     metadata_version: u32,
+    candles: Option<market_types::CandleSettings>,
     uuid: String,
     price_scale: u8,
     quantity_scale: u8,
@@ -30,7 +31,8 @@ struct InstrumentFile {
 impl From<InstrumentMetadata> for InstrumentFile {
     fn from(value: InstrumentMetadata) -> Self {
         Self {
-            metadata_version: 1,
+            metadata_version: 2,
+            candles: None,
             uuid: value.uuid.to_string(),
             price_scale: value.price_scale.get(),
             quantity_scale: value.quantity_scale.get(),
@@ -40,7 +42,7 @@ impl From<InstrumentMetadata> for InstrumentFile {
 impl InstrumentFile {
     fn validate(self, expected: InstrumentId) -> Result<InstrumentMetadata> {
         let uuid: InstrumentId = self.uuid.parse()?;
-        if self.metadata_version != 1 || uuid != expected {
+        if self.metadata_version != 2 || uuid != expected {
             return Err(StorageError::Corrupt(
                 "instrument metadata version or directory identity mismatch",
             ));
@@ -170,7 +172,28 @@ impl Registry {
         file.validate(id)
     }
 
+    pub(crate) fn candles(
+        &self,
+        id: InstrumentId,
+        update: Option<market_types::CandleSettings>,
+    ) -> Result<market_types::CandleSettings> {
+        self.instrument_metadata(id)?;
+        let p = self.layout.join(id.to_string()).join("metadata.toml");
+        let mut file: InstrumentFile = read_metadata(&p)?;
+        if let Some(settings) = update {
+            file.candles = Some(settings);
+            atomic_metadata(&p, &file)?;
+        }
+        Ok(file.candles.unwrap_or_default())
+    }
     pub fn register_instrument(&mut self, metadata: InstrumentMetadata) -> Result<Registration> {
+        self.register_configured(metadata, None)
+    }
+    pub(crate) fn register_configured(
+        &mut self,
+        metadata: InstrumentMetadata,
+        candles: Option<market_types::CandleSettings>,
+    ) -> Result<Registration> {
         match self.instrument_metadata(metadata.uuid) {
             Ok(existing) if existing == metadata => return Ok(Registration::Existing),
             Ok(_) => return Err(StorageError::MetadataConflict(metadata.uuid)),
@@ -179,10 +202,9 @@ impl Registry {
         }
         let temporary = self.layout.join(format!("{}.tmp", metadata.uuid));
         fs::create_dir(&temporary)?;
-        atomic_metadata(
-            &temporary.join("metadata.toml"),
-            &InstrumentFile::from(metadata),
-        )?;
+        let mut file = InstrumentFile::from(metadata);
+        file.candles = candles;
+        atomic_metadata(&temporary.join("metadata.toml"), &file)?;
         fs::rename(&temporary, self.layout.join(metadata.uuid.to_string()))?;
         filesystem::sync_directory(&self.layout)?;
         Ok(Registration::Created)
@@ -273,7 +295,7 @@ mod tests {
     fn unsupported_versions_and_each_invalid_scale_are_rejected() {
         let domain = metadata();
         let mut version = InstrumentFile::from(domain);
-        version.metadata_version = 2;
+        version.metadata_version = 3;
         assert!(matches!(
             version.validate(domain.uuid),
             Err(StorageError::Corrupt(_))

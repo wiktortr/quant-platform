@@ -24,6 +24,7 @@ pub struct IndexChecksums {
 pub struct SegmentMetadata {
     pub format_version: u32,
     pub schema_version: u32,
+    pub label_bytes: u64,
     pub generation: u64,
     pub state: String,
     pub committed_rows: u64,
@@ -57,7 +58,8 @@ impl SegmentMetadata {
         };
         Ok(Self {
             format_version: 1,
-            schema_version: 1,
+            schema_version: 2,
+            label_bytes: 0,
             generation: generation.get(),
             state: "active".into(),
             committed_rows: 0,
@@ -95,7 +97,9 @@ impl SegmentMetadata {
     pub fn validate(&self) -> Result<()> {
         if self.generation == 0
             || self.format_version != 1
-            || self.schema_version != 1
+            || self.schema_version != 2
+            || self.committed_rows > u64::MAX / 128
+            || self.label_bytes > self.committed_rows * 128
             || !matches!(self.state.as_str(), "active" | "sealing" | "sealed")
             || !matches!(self.codec.as_str(), "none" | "zstd")
             || self.block_rows == 0
@@ -230,6 +234,19 @@ impl SegmentMetadata {
                     d.data_bytes,
                 )
             })
+            .chain(
+                crate::execution::FILES
+                    .into_iter()
+                    .zip([
+                        self.committed_rows,
+                        self.committed_rows,
+                        self.committed_rows * 8,
+                        self.committed_rows * 8,
+                        self.label_bytes,
+                        self.committed_rows * 4,
+                    ])
+                    .map(|(k, n)| (k.to_owned(), n)),
+            )
             .chain(std::iter::once((
                 "trade_id.offsets".into(),
                 self.trade_id_offsets.data_bytes,
@@ -325,7 +342,7 @@ mod tests {
     fn altered_versions_identity_lifecycle_and_visibility_are_rejected() {
         let mutations: [fn(&mut SegmentMetadata); 9] = [
             |m| m.format_version = 2,
-            |m| m.schema_version = 2,
+            |m| m.schema_version = 3,
             |m| m.generation = 0,
             |m| m.state = "sealed".into(),
             |m| m.codec = "zstd".into(),

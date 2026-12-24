@@ -1,40 +1,47 @@
 # ADR 0016 — Time candles within the storage engine
 
-**Proposed for M9.** The [v3 package](../candles-v3/README.md) distinguishes
-required behavior from proposed implementation details. Existing v2 decisions
-remain in force for published data and clients.
+**Accepted scope for M9.** MDSE has no production
+data to migrate. M1–M8 describe the previous implementation.
 
-## Context and proposal
+## Decisions
 
-Direct OHLCV may be the only history. Derived candles can change after closure
-and must survive raw retention. Keep two independently revisioned series in
-one candle dataset. Resolve effective at read time. Combining snapshots would
-double-count executions and could attach a breakdown to unrelated prices.
+1. **Instrument metadata.** GET /api/v1/instruments/{uuid} returns candle
+   settings and their revision by default, including off, empty intervals
+   and revision zero when unconfigured. Update the Rust client and OpenAPI
+   together. Old strict metadata clients may reject the enriched response.
+   No opt-in query or parallel metadata representation is required.
+2. **Access.** Defer new authorization work. Keep the existing server policy
+   and regression tests. M9 adds no operator role, separate credential or
+   role-specific 401/403 gate. Any caller admitted by that policy can submit
+   coverage and rebuild requests. Restrict deployment to trusted callers.
+   Keep evidence, input revision checks and bounded admission.
+3. **Storage.** Initialize an empty data root on first deployment and support
+   reopening the current format. Reject unsupported formats explicitly without
+   rewriting or deleting data. A future standalone upgrade tool will handle
+   migration. M9 requires neither historical readers nor mixed-schema operation.
+   Version the new files and document exact encodings before implementation.
+4. **Provider reconciliation.** A separate periodic client will fetch missing
+   or corrected data and submit it through REST. M9 provides inspection,
+   validation, revisioned imports, coverage and bounded derived rebuilds.
+   The provider client and its schedule are outside M9.
 
-Keep the registry in its existing location even for direct-only instruments.
-Extend ADR 0007 with start-based candle partitions and end-based expiry.
-Use the existing storage owner for coordinated visibility and bounded repair
-workers for replay. Preserve ADRs 0003 and 0006. A common in-memory snapshot
-does not make two filesystem publications crash-atomic. Persist input provenance
-and reconcile on restart. Retention can stall and require admission throttling.
+## Consequences for repairs
 
-## Decisions pending before affected implementation
+Keep independent direct and derived series. Effective selects one whole
+revision. Disabling an interval stops imports and preserves the last direct
+snapshot. The local implementation marks interrupted open direct data
+stale until refreshed, preserving the supplier state and revision. Resume
+imports after re-enabling the interval. An external client can insert missing
+snapshots or correct closed values with a higher revision and correction_reason.
 
-- **Instrument responses.** In v2, market-client decodes registration, detail
-  and list items as RegisterInstrument, which rejects unknown fields in
-  market-protocol/src/lib.rs. Unconditionally adding candles/revision to GET
-  detail breaks that client even with revision zero. Agree on a compatible
-  representation, for example explicit opt-in for enriched metadata, before
-  changing responses. Test an unchanged v2 client and the enriched v3 flow.
-- **Operator access.** M6 has a shared optional bearer credential. Specify how
-  trusted coverage and rebuild callers are distinguished from ordinary clients
-  and how access fails closed when credentials are absent. T09 requires 401/403.
-- **Disk contract.** Approve the [schema extension](../storage-format.md),
-  exact column and bitmap encodings, provenance and index versions before
-  writing new bytes. The sample global settings disable candle retention and
-  omit its duration. Define the cutoff configuration before enabling expiry.
-- **Disable and resume.** The [interval removal rule](../candles-v3/requirements.md)
-  freezes open windows, while [direct revisions](../candles-v3/api.md) belong
-  to the supplier and prohibit reopening. Specify how interrupted direct
-  windows and subsequent supplier updates are represented without inventing
-  supplier revisions. Keep timer-based closure exclusive to derived windows.
+Freeze interrupted derived windows as closed/partial with reason=disabled.
+Recompute the current window on reactivation. For historical gaps the client
+can supply missing trades within retention, verify coverage against the current
+input revision and request replay. OHLCV alone cannot prove trade coverage.
+Conflicting trades under an existing ID still fail. If safe replay is impossible,
+preserve the earlier result and expose needs_backfill or a gap.
+
+Keep the storage owner responsible for atomic in-memory visibility, timed
+closure, late trades and crash reconciliation. Persist input provenance
+before publication and guard dependent trade retention. Buffered writes
+retain the loss model of ADR 0003. CURRENT and reader pins follow ADR 0006.

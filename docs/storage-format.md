@@ -487,19 +487,18 @@ Partially expired segments remain until safe whole-segment deletion.
 - Every segment belongs to one instrument and one partition.
 - Invalid data must produce controlled errors.
 
-## 17. M9 schema proposal
+## 17. M9 schema
 
-Sections 1–16 document the v2 trades baseline. Preserve its layout, column IDs,
-index widths and byte interpretation. See [storage requirements](candles-v3/storage.md)
-and [pending format decisions](decisions/0016-m9-time-candles.md).
+Sections 1–16 document the v2 trades baseline. M9 initializes an empty root.
+Validate recorded versions on restart and reject unsupported data without
+modification. A future external tool handles conversion. See [storage requirements](candles-v3/storage.md)
+and [M9 scope](decisions/0016-m9-time-candles.md).
 
 - Keep datasets/trades/layout_v1/{uuid}/metadata.toml as the single registry.
-  Read metadata v1 as off. [Metadata v2](candles-v3/examples/metadata.toml)
+  Default to off when settings are absent. [Metadata v2](candles-v3/examples/metadata.toml)
   adds settings and revision. Persist the activation boundary atomically with
   the change. Registration never requires a trade segment.
-- Dispatch by recorded schema. Read legacy trades as unknown type and null
-  sequence. Use a new schema for new segments. Never append extended rows to
-  a v1 prefix. Add trade_type.col (u8 codes 0–9 in the linked storage table
+- Use one current trade schema. Add trade_type.col (u8 codes 0–9 in the linked storage table
   order), sequence_id.col (u64 plus validity bitmap) and UTF-8 bytes with
   offsets for other labels. Preserve these through sorting and compression.
 - Proposed path is datasets/candles/layout_v1/{uuid}/{interval}/{source}/{partition}/{segment}/
@@ -526,3 +525,44 @@ Block trade retirement while any dependent window is open, unpublished or
 awaiting repair. Report the hold, throttle on disk pressure and record planned
 expiry. Preserve candle quality after trade expiry. Independent candle retention
 expires all versions of a key by end_ts, respecting pins and safe retirement.
+
+### M9 implementation encoding
+
+Instrument metadata version 2 guards the new root. Trade schema 2 retains
+the six base streams and adds execution columns in row order. trade_type.col
+has one u8 per row, sequence_id.col one u64 LE, sequence_id.validity a
+one-bit flag in a byte per row. trade_type_raw.offsets contains one LE u64
+end offset per row with implicit initial zero. trade_type_raw.col holds
+concatenated UTF-8 labels (maximum 128 bytes). execution.idx holds one
+LE CRC32 per row over type, validity, sequence, end offset and raw label.
+These auxiliary files remain raw across base-column compression.
+
+Candle schema 1 uses sorted partition snapshots, one full latest revision
+per source and key after compaction. Each column has a separate file.
+Physical numeric identifiers are the named fields start_ts, open, high, low,
+close (i64), volume (i128), revision and count (u64), state, coverage,
+stale and validity (u8). Open/closed use 0/1 and partial/unverified/complete
+use 0/1/2. Validity bits 0–3 indicate count, side volumes, side counts and
+matrix. Suffixes 0–2 denote buy, sell and unknown. Matrix indices are
+3 * type_code + side. Counts use u64 and quantities i128. Reason uses UTF-8
+and cumulative u64 end offsets. Index streams time and latest contain sorted
+i64 starts and u64 revisions. segment.meta stores committed_rows, generation,
+schema and CRC32 for each decoded stream. A compressed stream uses a Zstd
+frame. CURRENT contains the canonical generation name followed by LF.
+
+The owner flushes trades before checkpointing candles. The instrument file
+`coverage.toml` in the candle dataset records activation times, known gaps,
+input revision, evidence, paused production, the expiry boundary and partition
+duration. Up to 256 source segments are recorded as tuples of partition start,
+sequence, generation and committed rows. When the complete list cannot fit
+this limit, recovery checks retained input without a prefix proof. The
+registry remains authoritative for settings and scales.
+
+The owner reconstructs an exact ID index on restart. At 16,384 hot entries
+it spills the map before processing another batch. A temporary file in the
+storage root contains length-prefixed, CRC-protected records chained by
+hash bucket. Bucket hits require full ID and normalized payload comparisons.
+This file has no recovery role. A process restart rebuilds it from trades.
+Latest candle values remain memory-resident, with admission charged against
+the storage budget. Size the budget for recovery and staging as well as the
+steady state. Compaction retains a single latest snapshot per source and key.

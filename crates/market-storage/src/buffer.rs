@@ -11,6 +11,8 @@ pub struct ColumnBuffer {
     pub(crate) side: Vec<u8>,
     pub(crate) trade_ids: Vec<u8>,
     pub(crate) offsets: Vec<u64>,
+    pub(crate) executions: std::collections::BTreeMap<usize, market_types::Execution>,
+    label_bytes: usize,
     row_capacity: usize,
     payload_capacity: usize,
     max_id_bytes: usize,
@@ -54,6 +56,8 @@ impl ColumnBuffer {
             side: reserved(row_capacity)?,
             trade_ids: reserved(payload_capacity)?,
             offsets: reserved(row_capacity.checked_add(1).ok_or(StorageError::Overflow)?)?,
+            executions: Default::default(),
+            label_bytes: 0,
             row_capacity,
             payload_capacity,
             max_id_bytes,
@@ -80,8 +84,8 @@ impl ColumnBuffer {
     }
     pub(crate) fn logical_bytes(&self) -> Result<u64> {
         (self.len() as u64)
-            .checked_mul(41)
-            .and_then(|n| n.checked_add(self.trade_ids.len() as u64))
+            .checked_mul(63)
+            .and_then(|n| n.checked_add((self.trade_ids.len() + self.label_bytes) as u64))
             .ok_or(StorageError::Overflow)
     }
     pub(crate) fn clear(&mut self) {
@@ -89,6 +93,8 @@ impl ColumnBuffer {
         self.receive_ts.clear();
         self.price.clear();
         self.quantity.clear();
+        self.executions.clear();
+        self.label_bytes = 0;
         self.side.clear();
         self.trade_ids.clear();
         self.offsets.clear();
@@ -135,6 +141,10 @@ impl ColumnBuffer {
         }
         let end = u64::try_from(payload_end).map_err(|_| StorageError::Overflow)?;
         // Every fallible check precedes the first mutation. Reserved vectors cannot grow here.
+        if trade.execution != Default::default() {
+            self.label_bytes += trade.execution.trade_type.raw().len();
+            self.executions.insert(self.len(), trade.execution.clone());
+        }
         self.exchange_ts.push(trade.exchange_ts().0);
         self.receive_ts.push(trade.receive_ts().0);
         self.price.push(trade.price().0);
@@ -166,7 +176,8 @@ impl ColumnBuffer {
             TradeSide::try_from(self.side[row])?,
             owned_id,
             self.max_id_bytes,
-        )?)
+        )?
+        .with_execution(self.executions.get(&row).cloned().unwrap_or_default()))
     }
 }
 

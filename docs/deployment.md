@@ -202,17 +202,39 @@ otherwise successful HTTP checks, remain failures in both process outcome and th
 saved report. [Final verification](reports/final-verification-2026-12-23.md) records
 actual normal and injected-failure runs; this does not change server behavior.
 
-## Planned M9 upgrade and rollback
+## M9 first deployment and restart
 
-Before upgrading, stop the owner and back up the entire v2 data root using
-the procedure above. Rehearse on an isolated copy with trade retention disabled
-to preserve fixtures. Verify registration, queries and inspection on old raw
-and compressed segments. Expect no automatic history rebuild or candle
-production for v1 metadata. Enable selected instruments explicitly. Check
-current windows, coverage and repair status after restart.
+Start with an empty directory or a fresh Compose volume and the updated client.
+Keep previous roots separate. An unsupported format must fail explicitly.
+Conversion belongs to a future tool. On subsequent starts reuse the same M9
+volume and verify metadata, raw and compressed reads, pending repairs and
+coverage. Monitor blocked trade expiry and disk space.
 
-Monitor free space, blocked trade expiry and pending repairs. Candle retention
-starts disabled. Treat a root written with new metadata or schemas as incompatible
-with the old binary. Stop the new owner and restore the compatible backup to
-a separate root or perform a verified migration before downgrade. Restoring
-the backup excludes subsequent writes. Preserve the newer root for reconciliation.
+Use a trusted environment. Existing access controls apply equally to imports,
+coverage and rebuild. The separate periodic provider client will use REST
+and must never write the engine files directly.
+
+### M9 console receiver
+
+Build both binaries and run market-data-server and market-event-console as
+separate non-root Compose services. Bind PUSH to tcp://0.0.0.0:5556 inside
+the private Compose network. Connect PULL to tcp://market-data-server:5556.
+Keep this port unpublished on the host. Only the server mounts the data
+volume. Bound console resources and log rotation. Console logs contain market
+data. Keep access restricted and exclude credentials.
+
+Verify output with
+`docker compose -f infrastructure/compose/compose.yaml logs --no-log-prefix market-event-console`.
+Allow either startup order. On shutdown stop ingress first, drain the publisher
+within its deadline while the console runs, then stop the receiver. Report
+outstanding sends on timeout. A blocked stdout can eventually throttle writes.
+
+Monitor `mdse_events_pending`, `mdse_events_pending_bytes`, their high-water
+marks `mdse_events_peak_pending` and `mdse_events_peak_bytes`, plus
+`mdse_events_retries_total` and `mdse_events_rejected_batches_total`.
+Compare `mdse_events_accepted_total` and `mdse_events_sent_total` by event type
+with console output. A successful socket send does not prove receipt.
+The console has no durable offset. Reconcile gaps with REST reads.
+Size storage.shutdown_timeout and the container grace period for the
+number of active instruments. The 100-instrument benchmark exceeded the
+default 30-second storage deadline on the development host.

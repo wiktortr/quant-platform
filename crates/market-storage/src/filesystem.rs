@@ -91,6 +91,7 @@ pub(crate) fn remove_generation(path: &Path) -> Result<()> {
             .to_str()
             .ok_or(StorageError::Corrupt("invalid retired file name"))?;
         if !crate::column::COLUMN_FILES.contains(&name)
+            && !crate::execution::FILES.contains(&name)
             && !matches!(
                 name,
                 "time.idx" | "integrity.idx" | "compression.idx" | "segment.meta"

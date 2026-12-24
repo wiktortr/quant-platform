@@ -18,6 +18,9 @@ pub(crate) struct Resources {
     budget: Arc<MemoryBudget>,
 }
 impl Resources {
+    pub(crate) fn index_handle(&self) -> Result<Reservation> {
+        self.fds.reserve(1)
+    }
     #[cfg(test)]
     pub(crate) fn new(open: usize, mapped: usize, virtual_bytes: usize, mmap: bool) -> Arc<Self> {
         Self::with_budget(open, mapped, MemoryBudget::new(virtual_bytes), mmap, 16)

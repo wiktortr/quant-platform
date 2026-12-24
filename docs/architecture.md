@@ -179,7 +179,7 @@ Expose owned or lifetime-safe results.
 Large query results should be consumed through bounded batches,
 iterators or streams, rather than a single unlimited Vec.
 
-The same operations must be usable by REST and future ZeroMQ adapters.
+The same operations must be usable by REST and future command adapters.
 
 ## 6. Write path
 
@@ -368,8 +368,7 @@ distributed catalog ownership and copying immutable generations.
 PostgreSQL may later manage global instrument metadata.
 Local instrument metadata remains necessary for interpreting files.
 
-ZeroMQ will be an independent transport adapter, not a reason to
-rewrite the storage engine.
+M9 uses ZeroMQ for outbound events only.
 
 No cluster, routing or replication implementation is required now.
 
@@ -389,7 +388,18 @@ between writer replicas or infer WAL/replication/durable acknowledgments from
 container persistence. Local verification uses a Linux/arm64 Docker Desktop VM;
 hosted Linux CI is configured separately and not claimed as executed locally.
 
-## 16. M9 extension — planned
+## 16. M9 extension
+
+[ADR 0017](decisions/0017-m9-zeromq-events.md) adds a transport-neutral
+event sink at the storage publication boundary. market-protocol defines
+versioned DTOs. market-data-server drains a bounded queue into ZeroMQ.
+services/market-event-console receives and prints messages. Capture timer
+and repair events even when no HTTP request is active.
+
+A separate periodic client will fetch provider corrections. It uses REST
+inspection and writes direct snapshots or missing trades. The engine retains
+responsibility for local replay and gap reporting. Format upgrades belong to
+a separate future tool. M9 starts with an empty root on first deployment.
 
 The preceding write, ordering and partition rules describe trades.
 [ADR 0016](decisions/0016-m9-time-candles.md) extends the same owner and catalog.
@@ -410,9 +420,10 @@ The preceding write, ordering and partition rules describe trades.
   Use UTC half-open windows anchored at epoch except Monday for weeks. Close
   nonempty derived windows at end plus lateness even in silence. Never synthesize
   empty windows or reopen closed ones on clock rollback.
-- Keep open derived windows in RAM. Queue bounded repairs for late executions
-  across every affected interval. Replay pinned input, check its revision before
-  replacing a result and retry on change. Expose stale results and gaps.
+- Keep open derived windows in RAM. The owner applies unique late executions
+  synchronously with the same ordering keys and checked sums. The REST job
+  queue bounds explicit rebuilds. The owner scans retained IDs and reserves
+  event capacity before changing the view. Report stale results and gaps.
   Track closure lag, backlog, backfill and blocked retention in inspection.
 - Candle segment identity adds interval and physical source before partition.
   Resolve revisions and effective selection on one pinned view before pagination.

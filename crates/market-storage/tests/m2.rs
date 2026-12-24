@@ -127,7 +127,7 @@ fn registry_persists_restores_and_protects_scales() {
     assert_eq!(restored.instrument_metadata(second.uuid).unwrap(), second);
     let text = String::from_utf8(original).unwrap();
     assert_eq!(toml::from_str::<toml::Table>(&text).unwrap().len(), 4);
-    assert!(text.contains("metadata_version = 1"));
+    assert!(text.contains("metadata_version = 2"));
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn persisted_layout_is_never_reinterpreted() {
 fn corrupted_instrument_metadata_is_reported_not_skipped() {
     for replacement in [
         "uuid = 'invalid'",
-        "metadata_version = 2",
+        "metadata_version = 3",
         "price_scale = 19",
         "quantity_scale = 255",
         "uuid = '019b2a1c-7f10-7000-8000-123456789abd'",
@@ -422,7 +422,7 @@ fn canonical_staging_layout_and_exact_raw_payloads() {
                 .any(|window| window == instrument().uuid.to_string().as_bytes())
         );
     }
-    assert_eq!(fs::read_dir(&generation).unwrap().count(), 8);
+    assert_eq!(fs::read_dir(&generation).unwrap().count(), 14);
     let mut reader = RawColumnReader::open(&generation, 3, 256).unwrap();
     assert_eq!(reader.row_count(), 3);
     for trade in trades {

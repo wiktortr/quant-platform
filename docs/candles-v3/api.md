@@ -1,10 +1,10 @@
 # REST · rozszerzenia /api/v1
 
-Dotychczasowe ścieżki pozostają czynne. Autoryzacja, limity, błędy JSON, stronicowanie i środowisko sieciowe jak w v2. Wszystkie czasy, ceny, ilości, sekwencje i duże liczniki przesyłaj jako dziesiętne stringi. Rewizje konfiguracji i świecy to dodatnie liczby całkowite do 2^53−1. Serwer odrzuca ich przepełnienie.
+Dotychczasowe ścieżki pozostają czynne. Zachowaj dotychczasowe zasady dostępu, limity, błędy JSON i stronicowanie. M9 nie wprowadza dodatkowych ról. Wszystkie czasy, ceny, ilości, sekwencje i duże liczniki przesyłaj jako dziesiętne stringi. Rewizje konfiguracji i świecy to dodatnie liczby całkowite do 2^53−1. Serwer odrzuca ich przepełnienie.
 
 ## Metadane
 
-POST /api/v1/instruments akceptuje dodatkową sekcję candles. GET /api/v1/instruments/{uuid} zwraca konfigurację i rewizję (0 dla braku). Zmiana przez PUT /api/v1/instruments/{uuid}/candles z If-Match: "0" dla pierwszej zmiany lub ostatnim ETag. Pełne zastąpienie sekcji, bez zmiany skal.
+POST /api/v1/instruments akceptuje dodatkową sekcję candles. GET /api/v1/instruments/{uuid} domyślnie zwraca konfigurację i rewizję (0 dla braku). Zmiana przez PUT /api/v1/instruments/{uuid}/candles z If-Match: "0" dla pierwszej zmiany lub ostatnim ETag. Pełne zastąpienie sekcji, bez zmiany skal.
 
 ```json
 {"mode":"hybrid","intervals":["1m","1h","4h"],"allowed_lateness":"5s"}
@@ -46,8 +46,12 @@ Kursor wiąże filtry, UUID i wersję odczytu. Zmiana wyniku unieważnia kursor 
 ## Operacje utrzymaniowe
 
 - POST /api/v1/candles/{uuid}/rebuild przyjmuje interval, from, to (pełne okna) i dry_run. 202 zwraca job_id. GET /api/v1/candles/jobs/{job_id} zwraca status queued/running/completed/partial/failed, liczbę zmienionych okien i listę zakresów pominiętych z przyczyną. Nie modyfikuj direct. Ogranicz pamięć, liczbę zadań i długość raportu.
-- PUT /api/v1/storage/trades/{uuid}/coverage dla zaufanego operatora przyjmuje from, to, status=complete|partial|unverified, evidence_id i input_revision z inspekcji trades. 409 przy zmianie danych. Zapisuj dowód i rewizję. Ponowienie jest idempotentne. Przy zmianie pokrycia odśwież affected derived. Deklaracja dotyczy całego zakresu UTC. Complete wymaga ciągłego pokrycia okna, konflikt rozstrzyga najnowsza zaakceptowana deklaracja dla części wspólnej. Nie sugeruj weryfikacji pełności przez samą bazę.
+- PUT /api/v1/storage/trades/{uuid}/coverage przyjmuje from, to, status=complete|partial|unverified, evidence_id i input_revision z inspekcji trades. 409 przy zmianie danych. Zapisuj dowód i rewizję. Ponowienie jest idempotentne. Przy zmianie pokrycia odśwież affected derived. Deklaracja dotyczy całego zakresu UTC. Complete wymaga ciągłego pokrycia okna, konflikt rozstrzyga najnowsza zaakceptowana deklaracja dla części wspólnej. Nie sugeruj weryfikacji pełności przez samą bazę.
 - GET /api/v1/storage/candles/{uuid}/stats oraz /partitions i /segments pod tym samym prefiksem instrumentu. Szczegóły przez /api/v1/storage/candles/{uuid}/partitions/{partition}/segments/{segment}. Wymagane interval i source=direct|derived. Obsłuż filtry z v2. Pokaż rozmiary, generacje, liczbę fizycznych wersji i widocznych świec osobno, open, closed, stale, needs_backfill, ostatnie zamknięcie i opóźnienie. Istniejące /storage/datasets, /storage/stats, /storage/flush obejmują candles. Flush nie zamyka okna przed czasem.
+
+## Okresowe uzupełnianie danych
+
+Osobny klient porównuje dane dostawcy z odczytem konkretnego źródła i inspekcją. Dla aktywnego direct wysyła brakujące wartości lub pełne korekty przez POST /api/v1/candles. Dla derived uzupełnia dostępne brakujące wykonania przez POST /api/v1/trades w granicach retencji. Sprzeczna treść pod istniejącym ID pozostaje konfliktem. Potwierdza coverage tylko z dowodem kompletności i aktualną input_revision. W razie potrzeby zleca rebuild i sprawdza wynik zadania. Sam import OHLCV nie potwierdza kompletności trades.
 
 ## Błędy i obserwowalność
 

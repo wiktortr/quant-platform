@@ -10,6 +10,7 @@ use std::{
 /// The caller supplies the row count; it must not be inferred from just one column.
 /// Uses seven file handles and allocates at most one configured trade ID per read.
 pub struct RawColumnReader {
+    execution: Option<crate::execution::Reader>,
     fixed: [File; 4],
     side: File,
     payload: File,
@@ -120,6 +121,11 @@ impl RawColumnReader {
             ));
         }
         Ok(Self {
+            execution: if prefix.is_some() || directory.join("execution.idx").try_exists()? {
+                Some(crate::execution::Reader::open(directory)?)
+            } else {
+                None
+            },
             fixed,
             side,
             payload,
@@ -176,7 +182,11 @@ impl RawColumnReader {
             TradeSide::try_from(side[0])?,
             id,
             self.max_id_bytes,
-        )?)
+        )?
+        .with_execution(match &mut self.execution {
+            Some(e) => e.read(row)?,
+            None => Default::default(),
+        }))
     }
     pub fn next_trade(&mut self) -> Result<Option<Trade>> {
         if self.next_row == self.rows {

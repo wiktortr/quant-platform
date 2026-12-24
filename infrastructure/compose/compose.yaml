@@ -6,6 +6,7 @@ services:
       dockerfile: infrastructure/docker/market-data-server/Dockerfile
     user: "10001:10001"
     environment:
+      MARKET__EVENTS__ZEROMQ__BIND: "tcp://0.0.0.0:5556"
       MARKET_CONFIG_PATH: /etc/mdse/production.toml
       MARKET_API_TOKEN: ${MARKET_API_TOKEN:?Set MARKET_API_TOKEN before starting Compose}
     ports:
@@ -38,6 +39,25 @@ services:
       nofile:
         soft: 1024
         hard: 1024
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  market-event-console:
+    image: ${MDSE_IMAGE:-mdse:local}
+    entrypoint: ["/usr/local/bin/market-event-console"]
+    user: "10001:10001"
+    environment:
+      MARKET__EVENTS__ZEROMQ__CONNECT: "tcp://market-data-server:5556"
+    healthcheck:
+      disable: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 128m
+    pids_limit: 32
     logging:
       driver: json-file
       options:

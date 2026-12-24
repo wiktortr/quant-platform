@@ -1,4 +1,5 @@
 //! Bounded REST adapter. All engine operations and encoding run on blocking workers.
+mod candles;
 use crate::{Config, inspect};
 use axum::{
     Router,
@@ -52,6 +53,8 @@ struct Metrics {
     buckets: [AtomicU64; 5],
 }
 pub(crate) struct AppState {
+    jobs: candles::Jobs,
+    rebuild: Arc<Semaphore>,
     pub(crate) engine: StorageEngine,
     pub(crate) config: Config,
     token: Option<Bearer>,
@@ -61,6 +64,7 @@ pub(crate) struct AppState {
     pub(crate) ready: AtomicBool,
     degraded: AtomicBool,
     started: Instant,
+    pub(crate) events: Arc<crate::events::EventMetrics>,
     metrics: Metrics,
     secret: RandomState,
     _network: MemoryLease,
@@ -122,6 +126,17 @@ impl Failure {
 impl From<StorageError> for Failure {
     fn from(e: StorageError) -> Self {
         match e {
+            StorageError::Invalid(code)
+                if code.bytes().all(|v| v.is_ascii_uppercase() || v == b'_') =>
+            {
+                candles::failure(code)
+            }
+            StorageError::Overflow => candles::failure("NUMERIC_OVERFLOW"),
+            StorageError::Limit("event batch too large") => Self::new(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "BATCH_TOO_LARGE",
+                "Event batch too large",
+            ),
             StorageError::UnknownInstrument(_) => Self::new(
                 StatusCode::NOT_FOUND,
                 "INSTRUMENT_NOT_FOUND",
@@ -186,7 +201,7 @@ impl Application {
         if count > Semaphore::MAX_PERMITS || queries > Semaphore::MAX_PERMITS {
             return Err("HTTP concurrency exceeds semaphore bounds".into());
         }
-        let engine = StorageEngine::open_with_maintenance(
+        let engine = StorageEngine::open_with_candles(
             EngineConfig {
                 storage: config.storage.clone(),
                 trades: config.datasets.trades.clone(),
@@ -194,6 +209,8 @@ impl Application {
                 queue_capacity: usize::try_from(config.maintenance.max_pending_tasks)?,
             },
             config.maintenance.clone(),
+            config.datasets.candles.clone(),
+            None,
         )?;
         let network = engine.reserve_memory(
             count
@@ -213,6 +230,8 @@ impl Application {
         drop(engine.reserve_memory(probe)?);
         Ok(Self {
             state: Arc::new(AppState {
+                jobs: Default::default(),
+                rebuild: Arc::new(Semaphore::new(config.datasets.candles.rebuild_workers)),
                 engine,
                 config,
                 token,
@@ -222,6 +241,7 @@ impl Application {
                 ready: AtomicBool::new(true),
                 degraded: AtomicBool::new(false),
                 started: Instant::now(),
+                events: Arc::default(),
                 metrics: Metrics::default(),
                 secret: RandomState::new(),
                 _network: network,
@@ -359,13 +379,14 @@ async fn admit(state: Arc<AppState>, request: Request) -> Result<Response, Failu
     let timeout = Duration::from_nanos(state.config.server.request_timeout.get());
     let operation = async {
         let (parts, body) = request.into_parts();
-        if parts.method == axum::http::Method::POST
-            && parts.headers.get(header::CONTENT_TYPE).is_none_or(|h| {
-                h.to_str()
-                    .ok()
-                    .is_none_or(|v| v.split(';').next() != Some("application/json"))
-            })
-        {
+        if matches!(
+            parts.method,
+            axum::http::Method::POST | axum::http::Method::PUT
+        ) && parts.headers.get(header::CONTENT_TYPE).is_none_or(|h| {
+            h.to_str()
+                .ok()
+                .is_none_or(|v| v.split(';').next() != Some("application/json"))
+        }) {
             return Err(Failure::new(
                 StatusCode::UNSUPPORTED_MEDIA_TYPE,
                 "INVALID_REQUEST",
@@ -380,7 +401,8 @@ async fn admit(state: Arc<AppState>, request: Request) -> Result<Response, Failu
             )
         })?;
         let is_query = parts.method == axum::http::Method::GET
-            && parts.uri.path().starts_with("/api/v1/trades/");
+            && (parts.uri.path().starts_with("/api/v1/trades/")
+                || parts.uri.path().contains("/candles/"));
         let query_permit = if is_query {
             Some(
                 Arc::clone(&state.queries)
@@ -410,6 +432,10 @@ async fn admit(state: Arc<AppState>, request: Request) -> Result<Response, Failu
                 parts.method.as_str(),
                 parts.uri.path(),
                 parts.uri.query(),
+                parts
+                    .headers
+                    .get(header::IF_MATCH)
+                    .and_then(|v| v.to_str().ok()),
                 &bytes,
             )
         })
@@ -454,8 +480,17 @@ fn handle(
     method: &str,
     path: &str,
     raw: Option<&str>,
+    tag: Option<&str>,
     body: &[u8],
 ) -> Result<Response, Failure> {
+    if path.starts_with("/api/v1/")
+        && (path.split('/').any(|p| p == "candles") || path.ends_with("/coverage"))
+    {
+        if !state.ready.load(Ordering::Acquire) {
+            return Err(Failure::unavailable());
+        }
+        return candles::route(state, guard, method, path, raw, body, tag);
+    }
     let allowed: &[&str] = if path == "/api/v1/instruments" {
         &["limit", "cursor"]
     } else if path.starts_with("/api/v1/trades/") {
@@ -558,7 +593,7 @@ fn handle(
         .collect::<Vec<_>>();
     match (method, pieces.as_slice()) {
         ("POST", ["instruments"]) => {
-            let command: RegisterInstrument = json_body(body)?;
+            let (command, settings) = candles::registration(state, body)?;
             let metadata =
                 market_types::InstrumentMetadata::try_from(command.clone()).map_err(|error| {
                     Failure::invalid(
@@ -569,10 +604,10 @@ fn handle(
                         },
                     )
                 })?;
-            let registration = state
-                .engine
-                .register_instrument(metadata)
-                .map_err(Failure::from)?;
+            let registration = match settings {
+                Some(cfg) => state.engine.register_with_candles(metadata, cfg)?,
+                None => state.engine.register_instrument(metadata)?,
+            };
             encoded(
                 state,
                 guard,
@@ -584,18 +619,7 @@ fn handle(
                 &command,
             )
         }
-        ("GET", ["instruments", uuid]) => {
-            let metadata = state
-                .engine
-                .instrument_metadata(id(uuid)?)
-                .map_err(Failure::from)?;
-            encoded(
-                state,
-                guard,
-                StatusCode::OK,
-                &RegisterInstrument::from(metadata),
-            )
-        }
+        ("GET", ["instruments", uuid]) => candles::detail(state, guard, uuid),
         ("POST", ["trades"]) => write(state, guard, body),
         ("GET", ["trades", uuid]) => query(state, guard, id(uuid)?, p),
         ("POST", ["storage", "flush"]) => {
@@ -617,7 +641,7 @@ fn handle(
             state,
             guard,
             StatusCode::OK,
-            &json!({"items":[{"name":"trades","layout_version":1,"schema_version":1}]}),
+            &json!({"items":[{"name":"trades","layout_version":1,"schema_version":2},{"name":"candles","layout_version":1,"schema_version":1}]}),
         ),
         ("GET", _) => inspection(state, guard, pieces.as_slice(), p, raw.unwrap_or_default()),
         _ => Err(Failure::new(
@@ -754,6 +778,8 @@ fn query(
             "quantity" => Ok(Column::Quantity),
             "side" => Ok(Column::Side),
             "trade_id" => Ok(Column::TradeId),
+            "trade_type" => Ok(Column::TradeType),
+            "sequence_id" => Ok(Column::SequenceId),
             _ => Err(Failure::invalid("INVALID_COLUMNS")),
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -786,6 +812,12 @@ fn query(
             quantity: r.quantity.map(Decimal),
             side: r.side.map(Side::from),
             trade_id: r.trade_id.clone(),
+            trade_type: projection
+                .contains(Column::TradeType)
+                .then(|| r.execution.trade_type.label().to_string()),
+            sequence_id: projection
+                .contains(Column::SequenceId)
+                .then(|| r.execution.sequence_id.map(Counter)),
         })
         .collect::<Vec<_>>();
     state
@@ -940,18 +972,18 @@ fn inspection(
         return response_page(items);
     }
     if pieces == ["storage", "stats"] {
-        return encoded(
-            state,
-            guard,
-            StatusCode::OK,
-            &inspect::stats(
-                &view,
-                None,
-                state.started.elapsed().as_secs(),
-                state.config.storage.memory_budget_mb * 1_048_576,
-            )
-            .map_err(Failure::from)?,
-        );
+        let mut v = inspect::stats(
+            &view,
+            None,
+            state.started.elapsed().as_secs(),
+            state.config.storage.memory_budget_mb * 1_048_576,
+        )?;
+        let mut windows = 0usize;
+        for (m, _) in &view.instruments {
+            windows += state.engine.candle_stats(m.uuid, None, None)?.windows;
+        }
+        v["candle_windows"] = json!(windows.to_string());
+        return encoded(state, guard, StatusCode::OK, &v);
     }
     let uuid = match pieces {
         ["storage", "trades", uuid, ..] => id(uuid)?,
@@ -971,18 +1003,16 @@ fn inspection(
         ));
     }
     if pieces.len() == 4 && pieces[3] == "stats" {
-        return encoded(
-            state,
-            guard,
-            StatusCode::OK,
-            &inspect::stats(
-                &view,
-                Some(uuid),
-                state.started.elapsed().as_secs(),
-                state.config.storage.memory_budget_mb * 1_048_576,
-            )
-            .map_err(Failure::from)?,
-        );
+        let mut v = inspect::stats(
+            &view,
+            Some(uuid),
+            state.started.elapsed().as_secs(),
+            state.config.storage.memory_budget_mb * 1_048_576,
+        )?;
+        let c = state.engine.candle_stats(uuid, None, None)?;
+        v["input_revision"] = json!(c.input_revision);
+        v["retention_blocked"] = json!(c.retention_blocked);
+        return encoded(state, guard, StatusCode::OK, &v);
     }
     let scoped_partition =
         if pieces.len() >= 6 && pieces[3] == "partitions" && pieces[5] == "segments" {
@@ -1123,6 +1153,7 @@ fn metrics(state: &AppState, guard: Arc<Guard>) -> Result<Response, Failure> {
         stats.compression_pending,
         stats.retired_generations
     );
+    text.push_str(&state.events.render());
     for (bucket, bound) in m.buckets.iter().zip(["0.001", "0.01", "0.1", "1", "+Inf"]) {
         text.push_str(&format!(
             "mdse_request_duration_seconds_bucket{{le=\"{bound}\"}} {}\n",
@@ -1359,7 +1390,7 @@ enabled=false
         )
         .await;
         assert_eq!(details["committed_rows"], "2");
-        assert_eq!(details["columns"].as_array().unwrap().len(), 7);
+        assert_eq!(details["columns"].as_array().unwrap().len(), 12);
         drop(router);
         app.shutdown().await.unwrap();
     }
@@ -1683,7 +1714,7 @@ enabled=false
             }
         }
         walk(&document, &document);
-        assert_eq!(document["paths"].as_object().unwrap().len(), 16);
+        assert_eq!(document["paths"].as_object().unwrap().len(), 26);
         assert!(document["paths"]["/api/v1/instruments"]["post"].is_object());
         assert!(document["paths"]["/api/v1/instruments"]["get"].is_object());
     }

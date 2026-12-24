@@ -27,6 +27,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+pub mod candles;
 const WORKSPACE: usize = 2 * 1_048_576;
 const REQUEST_BYTES: usize = 256;
 
@@ -65,7 +66,7 @@ impl EngineConfig {
             usize::try_from(self.storage.max_active_buffers).map_err(|_| StorageError::Overflow)?;
         if !trades.enabled
             || trades.layout_version != 1
-            || trades.schema_version != 1
+            || trades.schema_version != 2
             || trades.format_version != 1
             || trades.partitioning.timezone != "UTC"
             || !trades.segment.sort_on_seal
@@ -160,6 +161,7 @@ struct Payload {
     _ingress: Reservation,
 }
 enum Command {
+    Candles(Box<dyn FnOnce(&mut Writer) + Send>),
     Register(InstrumentMetadata, SyncSender<Result<Registration>>),
     Metadata(InstrumentId, SyncSender<Result<InstrumentMetadata>>),
     Append(InstrumentId, Payload, SyncSender<Result<usize>>),
@@ -199,6 +201,23 @@ impl StorageEngine {
         )
     }
     pub fn open_with_maintenance(config: EngineConfig, options: MaintenanceConfig) -> Result<Self> {
+        Self::open_with_candles(config, options, Default::default(), None)
+    }
+    pub fn open_with_candles(
+        config: EngineConfig,
+        options: MaintenanceConfig,
+        candles: candles::CandleConfig,
+        clock: Option<Arc<dyn Fn() -> i64 + Send + Sync>>,
+    ) -> Result<Self> {
+        if candles.max_intervals_per_instrument == 0
+            || candles.max_pending_rebuilds == 0
+            || candles.close_tick.get() == 0
+            || candles.rebuild_workers == 0
+            || candles.retention_enabled && candles.retention_duration.is_none_or(|x| x.get() == 0)
+        {
+            return Err(StorageError::Invalid("invalid candle configuration"));
+        }
+        crate::partition::PartitionResolver::new(candles.partition_interval.get() as i64)?;
         let min_free_disk_mb = options.min_free_disk_mb;
         if min_free_disk_mb == 0
             || options.max_pending_tasks == 0
@@ -317,6 +336,7 @@ impl StorageEngine {
             None
         };
         let mut writer = Writer {
+            books: Default::default(),
             registry,
             catalog,
             resources,
@@ -339,10 +359,13 @@ impl StorageEngine {
             _fixed: fixed_permit,
             _workspace: workspace,
         };
+        writer.books.cfg = candles;
+        writer.books.clock = clock;
         writer.resume_sealing(unix_now()?)?;
+        writer.restore_books()?;
         writer.disk_info =
             crate::inspection::sample_disk(std::path::Path::new(&writer.config.storage.data_dir))?;
-        writer.maintain(Duration::ZERO, unix_now()?)?;
+        writer.maintain(Duration::ZERO, writer.books.now()?)?;
         let (sender, receiver) = mpsc::sync_channel(config.queue_capacity);
         let worker = thread::Builder::new()
             .name("mdse-writer".into())
@@ -398,7 +421,7 @@ impl StorageEngine {
             }
             resolver.resolve(row.exchange_ts())?;
             bytes = bytes
-                .checked_add(row.trade_id().len())
+                .checked_add(row.trade_id().len() + row.execution.trade_type.raw().len())
                 .ok_or(StorageError::Overflow)?;
         }
         let global = self.budget.reserve(bytes)?;
@@ -419,15 +442,18 @@ impl StorageEngine {
                 return Err(StorageError::Allocation);
             }
             trade_id.push_str(row.trade_id());
-            owned.push(Trade::new(
-                row.exchange_ts(),
-                row.receive_ts(),
-                row.price(),
-                row.quantity(),
-                row.side(),
-                trade_id,
-                self.config.trades.max_trade_id_bytes as usize,
-            )?);
+            owned.push(
+                Trade::new(
+                    row.exchange_ts(),
+                    row.receive_ts(),
+                    row.price(),
+                    row.quantity(),
+                    row.side(),
+                    trade_id,
+                    self.config.trades.max_trade_id_bytes as usize,
+                )?
+                .with_execution(row.execution.clone()),
+            );
         }
         self.submit(|reply| {
             Command::Append(
@@ -525,11 +551,13 @@ struct Slot {
     partition: String,
     segment: ActiveSegment,
     buffer: ColumnBuffer,
+    executions: Vec<Reservation>,
     created: Duration,
     flushed: Duration,
     _memory: Reservation,
 }
 struct Writer {
+    books: candles::Books,
     registry: Registry,
     catalog: Catalog,
     resources: Arc<Resources>,
@@ -591,6 +619,7 @@ impl Writer {
         let slot = &mut self.slots[index];
         slot.segment
             .flush(&mut slot.buffer, self.config.storage.sync_on_flush)?;
+        slot.executions = Vec::new();
         slot.flushed = now;
         if changed
             && let Err(error) = self
@@ -804,6 +833,7 @@ impl Writer {
             partition: partition.name().into(),
             segment,
             buffer,
+            executions: Vec::new(),
             created: now,
             flushed: now,
             _memory: memory,
@@ -888,7 +918,12 @@ impl Writer {
             .metadata
             .physical_bytes()?
             .checked_add(slot.buffer.logical_bytes()?)
-            .and_then(|n| n.checked_add(41 + trade.trade_id().len() as u64))
+            .and_then(|n| {
+                n.checked_add(
+                    63 + trade.trade_id().len() as u64
+                        + trade.execution.trade_type.raw().len() as u64,
+                )
+            })
             .and_then(|n| {
                 (slot.buffer.len() as u64 + 1)
                     .div_ceil(u64::from(slot.segment.metadata.block_rows))
@@ -908,7 +943,19 @@ impl Writer {
         if !self.slots[index].buffer.can_accept(trade) {
             self.flush_slot(index, now)?;
         }
-        self.slots[index].buffer.push(trade)
+        let extra = if trade.execution != Default::default() {
+            Some(
+                self.budget
+                    .reserve(256 + trade.execution.trade_type.raw().len())?,
+            )
+        } else {
+            None
+        };
+        self.slots[index].buffer.push(trade)?;
+        if let Some(lease) = extra {
+            self.slots[index].executions.push(lease)
+        }
+        Ok(())
     }
     fn flush_all(&mut self, now: Duration) -> Result<()> {
         self.ensure_available()?;
@@ -931,7 +978,8 @@ impl Writer {
                 Err(error) => self.maintenance_error = Some(error.to_string()),
             }
         }
-        self.maintain(now, unix_now()?)?;
+        self.clock_tick(now)?;
+        self.maintain(now, self.books.now()?)?;
         let mut index = 0;
         while index < self.slots.len() {
             let slot = &self.slots[index];
@@ -1056,6 +1104,7 @@ impl Writer {
     }
     fn apply_retention(&mut self, unix: i64) -> Result<()> {
         let cutoff = retention::cutoff(unix, self.config.trades.retention.duration.get())?;
+        let mut retired = std::collections::HashSet::new();
         let mut index = 0;
         while index < self.catalog.entries.len() {
             let generation = &self.catalog.entries[index];
@@ -1070,19 +1119,29 @@ impl Writer {
                 .into_iter()
                 .chain(buffered_max)
                 .max();
-            if max.is_some_and(|max| max < cutoff) {
+            if let Some(max) = max.filter(|max| *max < cutoff) {
+                let instrument = generation.instrument;
+                if self.hold(instrument, max)? {
+                    index += 1;
+                    continue;
+                }
+                let generation = &self.catalog.entries[index];
                 let segment = generation
                     .directory
                     .parent()
                     .ok_or(StorageError::Overflow)?;
                 retention::retire(segment, &mut |_| Ok(()))?;
                 self.catalog.retire_segment(index)?;
+                retired.insert(instrument);
                 if let Some(slot) = slot {
                     self.slots.swap_remove(slot);
                 }
             } else {
                 index += 1;
             }
+        }
+        for id in retired {
+            self.refresh_ids(id)?
         }
         self.catalog.cleanup()
     }
@@ -1113,7 +1172,10 @@ impl Writer {
                         .len()
                         .checked_mul(
                             size_of::<RamRow>()
-                                .checked_add(self.config.trades.max_trade_id_bytes as usize)
+                                .checked_add(128)
+                                .and_then(|n| {
+                                    n.checked_add(self.config.trades.max_trade_id_bytes as usize)
+                                })
                                 .ok_or(StorageError::Overflow)?,
                         )
                         .ok_or(StorageError::Overflow)?,
@@ -1400,6 +1462,7 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
         };
         if let Some(envelope) = envelope {
             match envelope.command {
+                Command::Candles(f) => f(&mut writer),
                 Command::Register(metadata, reply) => {
                     let result = writer
                         .ensure_available()
@@ -1417,12 +1480,15 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
                     let _ = reply.send(writer.catalog.metadata(id));
                 }
                 Command::Append(id, payload, reply) => {
-                    let result = unix_now()
-                        .and_then(|unix| writer.append(id, &payload.rows, origin.elapsed(), unix));
+                    let result = writer.books.now().and_then(|unix| {
+                        writer.append_events(id, &payload.rows, origin.elapsed(), unix)
+                    });
                     let _ = reply.send(result);
                 }
                 Command::Flush(reply) => {
-                    let result = writer.flush_all(origin.elapsed());
+                    let result = writer
+                        .flush_all(origin.elapsed())
+                        .and_then(|_| writer.persist_books(origin.elapsed()));
                     if let Err(ref error) = result {
                         writer.fail(error);
                     }
@@ -1441,6 +1507,7 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
                                     writer.flush_slot(index, origin.elapsed())?;
                                 }
                             }
+                            writer.persist_books(origin.elapsed())?;
                             writer.catalog.cleanup()
                         });
                     if let Err(ref error) = result
@@ -1472,7 +1539,8 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
                 }
                 Command::Shutdown(reply) => {
                     let result = writer
-                        .seal_all(origin.elapsed())
+                        .persist_books(origin.elapsed())
+                        .and_then(|_| writer.seal_all(origin.elapsed()))
                         .and_then(|()| writer.finish_background());
                     let _ = reply.send(result);
                     break;
@@ -1553,6 +1621,7 @@ mod tests {
         let mut slots = Vec::new();
         slots.reserve_exact(config.storage.max_active_buffers as usize);
         Writer {
+            books: Default::default(),
             registry,
             catalog,
             resources,

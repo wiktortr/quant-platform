@@ -4,7 +4,7 @@ Complete milestones sequentially.
 Each milestone requires tests, documentation and an implementation
 report before proceeding.
 
-Implementation status: M1, M2, M3, M4, M5, M6, M7 and M8 completed locally; see [M1 report](milestones/m1.md),
+M1–M9 completed locally. See the [M9 report](milestones/m9.md), [M1 report](milestones/m1.md),
 [M2 report](milestones/m2.md), [M3 report](milestones/m3.md) and
 [M4 report](milestones/m4.md), [M5 report](milestones/m5.md) and
 [M6 report](milestones/m6.md), [M7 report](milestones/m7.md) and [M8 report](milestones/m8.md).
@@ -146,16 +146,17 @@ Acceptance:
 - Persistent files survive container replacement.
 - CI gates pass.
 
-## M9 — Time candles (v3, planned)
+## M9 — Time candles (v3, verified locally)
 
-[Milestone plan](milestones/m9.md) · [Requirements C01–C10](candles-v3/requirements.md) · [Proposed ADR 0016](decisions/0016-m9-time-candles.md)
+[Implementation report](milestones/m9.md) · [Requirements C01–C11](candles-v3/requirements.md) · [ADR 0016](decisions/0016-m9-time-candles.md)
 
-- [ ] Preserve v2 reads and registrations. Add per-instrument interval configuration.
-- [ ] Store and inspect revisioned direct imports without requiring trades.
-- [ ] Publish deterministic live candles for every active interval before flush.
-- [ ] Implement source selection, coverage, repair, recovery and independent retention.
-- [ ] Verify [T01–T10](candles-v3/acceptance.md), v2 upgrade, SDK and OpenAPI,
-      CI and Compose. Publish measurements, migration instructions and completion report.
+- [x] Initialize a fresh data root and verify reopen. Add per-instrument interval configuration.
+- [x] Store and inspect revisioned direct imports without requiring trades.
+- [x] Publish deterministic live candles for every active interval before flush.
+- [x] Implement source selection, coverage, repair, recovery and independent retention.
+- [x] Send [ZeroMQ events](candles-v3/events.md) to a standalone console receiver.
+- [x] Verify [T01–T11](candles-v3/acceptance.md), external correction requests, SDK and OpenAPI,
+      local CI checks and Compose. Publish measurements, migration instructions and completion report.
 
 ## M1–M8 definition of done (v2)
 
@@ -194,16 +195,17 @@ Acceptance:
 
 Possible later phases, not authorized for implementation now:
 
-1. Kraken Derivatives ingestion.
+1. Kraken Derivatives ingestion and periodic provider reconciliation.
 2. Data quality and synchronization service.
 3. PostgreSQL global metadata registry.
-4. ZeroMQ transport.
+4. ZeroMQ request/response transport for commands and queries.
 5. Additional market data datasets.
 6. Non-time-based bars and additional microstructure analytics.
 7. Advanced compression codecs.
 8. Python/DSL query and indicator engine.
 9. Angular trading interface.
 10. Multi-node routing, replication and distributed analytics.
+11. Standalone storage format upgrade tool.
 
 Future exchange history availability must be verified before
 assuming that all missing trades can be reconstructed.
