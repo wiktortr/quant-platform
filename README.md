@@ -11,6 +11,12 @@ Hosted CI execution and production capacity certification are not claimed.
 [Final M1–M8 verification](docs/reports/final-verification-2026-12-23.md) records
 follow-up fixes and fresh cross-platform checks.
 
+## M11 catalog design
+
+[Proposed milestone](docs/milestones/m11.md) · [ADR 0019](docs/decisions/0019-m11-instrument-catalog.md) · [Metadata dictionary](docs/catalog-m11/schema.md) · [Search and selection](docs/catalog-m11/behavior.md)
+
+M11 is a specification awaiting approval. The current Kraken services still use the M10 database and configuration.
+
 ## M9 time candles
 
 [M9 — time candles](docs/milestones/m9.md) supports direct OHLCV imports without
@@ -52,6 +58,15 @@ For a disposable test with synthetic historical trades, corrections, restart
 and event validation run `python3 scripts/m9_smoke.py`. It disables trade
 expiry in the temporary server only. See the [measurements](benchmarks/results/m9/report.md)
 and [operator guide](docs/deployment.md) before choosing limits.
+
+## M10 Kraken integration
+
+[Kraken Spot and Derivatives requirements](docs/milestones/m10.md) cover
+two external services, metadata-only PostgreSQL, independent live and
+history selection, and a dedicated ZeroMQ input. See [ADR 0018](docs/decisions/0018-m10-kraken.md) and the [operator guide](docs/kraken-m10/operations.md).
+Live uses Unified WebSocket for derivatives. Spot history is available.
+The Spot TOP 10 profile requests both flags, but Spot live is blocked.
+No real ranking is bundled. See the [benchmark report](benchmarks/results/m10/report.md).
 
 ## Purpose
 
@@ -217,12 +232,16 @@ and deployment documentation. No performance measurements are claimed.
 Docker Engine and Compose must be running. From the repository root:
 
 ```sh
+# Generate once for a fresh deployment. Keep the values for subsequent starts.
+export SYNC_PASSWORD="$(openssl rand -hex 24)"
+export LIVE_PASSWORD="$(openssl rand -hex 24)"
 export MARKET_API_TOKEN="$(openssl rand -hex 32)"
 docker compose -f infrastructure/compose/compose.yaml up --build -d --wait
 curl --fail http://127.0.0.1:8080/health/ready
 ```
 
-Compose publishes only localhost, runs as UID/GID 10001, mounts a persistent named
+The full stack starts MDSE, the console, Kraken sync, Kraken live and private PostgreSQL.
+Only MDSE publishes HTTP on localhost. MDSE runs as UID/GID 10001, mounts a persistent named
 volume and read-only production config, and applies finite resource/log limits.
 Read the [deployment guide](docs/deployment.md) before attaching existing data:
 production enables 30-day retention, which can permanently delete expired segments.
@@ -234,6 +253,13 @@ docker compose -f infrastructure/compose/compose.yaml stop
 docker compose -f infrastructure/compose/compose.yaml up -d --no-build --force-recreate --wait
 ```
 
+For [manual application testing](docs/kraken-m10/operations.md#dev) use a separate pair of dev passwords.
+The dev project starts only PostgreSQL with the metadata schema on localhost.
+
+```sh
+docker compose -f infrastructure/compose/compose.dev.yaml up -d --wait
+```
+
 For local development with historical-data retention disabled:
 
 ```sh
@@ -243,8 +269,9 @@ cargo run -p market-data-server --release -- --config configs/development.toml
 Docker validation uses a unique disposable project and cleans only its own resources:
 
 ```sh
-docker build -t mdse:local -f infrastructure/docker/market-data-server/Dockerfile .
+docker compose -f infrastructure/compose/compose.yaml build
 python3 scripts/m8_smoke.py --image mdse:local
+sh scripts/m10_compose.sh
 ```
 
 ## Benchmarks

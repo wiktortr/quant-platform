@@ -161,6 +161,12 @@ struct Payload {
     _ingress: Reservation,
 }
 enum Command {
+    Ingest(
+        InstrumentMetadata,
+        u64,
+        Payload,
+        SyncSender<Result<candles::IngestResult>>,
+    ),
     Candles(Box<dyn FnOnce(&mut Writer) + Send>),
     Register(InstrumentMetadata, SyncSender<Result<Registration>>),
     Metadata(InstrumentId, SyncSender<Result<InstrumentMetadata>>),
@@ -404,6 +410,10 @@ impl StorageEngine {
     /// Accept a completely validated batch. On operating failure, accepted is an input prefix.
     /// A lost/timed-out reply leaves acceptance uncertain, exactly as with a lost network reply.
     pub fn append_trades(&self, id: InstrumentId, rows: &[Trade]) -> Result<usize> {
+        let payload = self.payload(rows)?;
+        self.submit(|tx| Command::Append(id, payload, tx))
+    }
+    fn payload(&self, rows: &[Trade]) -> Result<Payload> {
         if rows.len() > self.config.max_batch_rows {
             return Err(StorageError::Limit("batch row limit exceeded"));
         }
@@ -455,17 +465,23 @@ impl StorageEngine {
                 .with_execution(row.execution.clone()),
             );
         }
-        self.submit(|reply| {
-            Command::Append(
-                id,
-                Payload {
-                    rows: owned,
-                    _global: global,
-                    _ingress: ingress,
-                },
-                reply,
-            )
+        Ok(Payload {
+            rows: owned,
+            _global: global,
+            _ingress: ingress,
         })
+    }
+    pub fn ingest_trades(
+        &self,
+        metadata: InstrumentMetadata,
+        revision: u64,
+        rows: &[Trade],
+    ) -> Result<candles::IngestResult> {
+        if rows.is_empty() {
+            return Err(StorageError::Invalid("empty ingest"));
+        }
+        let payload = self.payload(rows)?;
+        self.submit(|tx| Command::Ingest(metadata, revision, payload, tx))
     }
     pub fn flush(&self) -> Result<()> {
         self.submit(Command::Flush)
@@ -1479,7 +1495,11 @@ fn worker_loop(mut writer: Writer, receiver: Receiver<Envelope>) {
                 Command::Metadata(id, reply) => {
                     let _ = reply.send(writer.catalog.metadata(id));
                 }
+                Command::Ingest(m, rev, payload, reply) => {
+                    let _ = reply.send(writer.ingest(m, rev, &payload.rows, origin.elapsed()));
+                }
                 Command::Append(id, payload, reply) => {
+                    writer.books.provider.remove(&id);
                     let result = writer.books.now().and_then(|unix| {
                         writer.append_events(id, &payload.rows, origin.elapsed(), unix)
                     });
@@ -1909,6 +1929,96 @@ mod tests {
         }
         engine.append_trades(id, &[row(1)]).unwrap();
         engine.shutdown().unwrap();
+    }
+    #[test]
+    fn provider_partial_prefix_survives_partition_failure_and_suffix_retry() {
+        let root = tempfile::tempdir().unwrap();
+        let mut cfg = config(root.path());
+        // Retiring the first slot publishes its prefix before the second partition opens.
+        cfg.storage.max_active_buffers = 1;
+        let e = StorageEngine::open(cfg.clone()).unwrap();
+        let m = instrument();
+        e.register_instrument(m).unwrap();
+        let first = row(0);
+        let second = Trade::new(
+            Timestamp(86_400_000_000_000),
+            Timestamp(1),
+            FixedPoint(12),
+            FixedPoint(1),
+            TradeSide::Buy,
+            "next".into(),
+            256,
+        )
+        .unwrap();
+        let batch = [first.clone(), first, second];
+        let blocked = root.path().join(format!(
+            "datasets/trades/layout_v1/{}/1970-01-02T00-00-00Z",
+            m.uuid
+        ));
+        fs::create_dir_all(blocked.parent().unwrap()).unwrap();
+        fs::write(&blocked, b"not a directory").unwrap();
+        let r = e.ingest_trades(m, 0, &batch).unwrap();
+        assert!(r.error.is_some());
+        assert_eq!(
+            (r.processed, r.inserted, r.processed - r.inserted),
+            (2, 1, 1)
+        );
+        assert!(e.stats().unwrap().failure.is_some());
+        drop(e);
+        fs::rename(blocked, root.path().join("obstruction")).unwrap();
+        let e = StorageEngine::open(cfg).unwrap();
+        assert_eq!(
+            e.ingest_trades(m, 0, &batch[r.processed..])
+                .unwrap()
+                .inserted,
+            1
+        );
+        assert_eq!(e.ingest_trades(m, 0, &batch).unwrap().inserted, 0);
+        e.shutdown().unwrap();
+    }
+    #[test]
+    fn provider_reports_io_error_during_prefix_publication() {
+        let root = tempfile::tempdir().unwrap();
+        let mut cfg = config(root.path());
+        cfg.trades.buffer.max_rows = 1;
+        let mut w = writer(cfg);
+        let m = instrument();
+        w.registry.register_instrument(m).unwrap();
+        let execution = |k| {
+            Trade::new(
+                Timestamp(k),
+                Timestamp(k),
+                FixedPoint(100),
+                FixedPoint(1),
+                TradeSide::Buy,
+                format!("io-{k}"),
+                256,
+            )
+            .unwrap()
+        };
+        w.append(m.uuid, &[execution(0)], Duration::ZERO, 0)
+            .unwrap();
+        w.flush_all(Duration::ZERO).unwrap();
+        let directory = w.slots[0].segment.directory.clone();
+        // Force create_new to fail inside an actual flush, not during validation.
+        fs::write(directory.join("segment.meta.tmp"), b"occupied").unwrap();
+        let r = w
+            .ingest(
+                m,
+                0,
+                &[execution(1), execution(1), execution(2)],
+                Duration::ZERO,
+            )
+            .unwrap();
+        assert_eq!((r.processed, r.inserted), (2, 1));
+        assert!(
+            matches!(r.error,Some(StorageError::Io(ref e)) if e.kind()==std::io::ErrorKind::AlreadyExists),
+            "{:?}",
+            r.error
+        );
+        assert!(w.failure.is_some());
+        assert_eq!(SegmentMetadata::read(&directory).unwrap().committed_rows, 1);
+        assert_eq!(w.stats().buffered_rows, 1);
     }
     #[test]
     fn operating_failure_reports_the_accepted_input_prefix_and_disables_writes() {

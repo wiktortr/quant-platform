@@ -95,3 +95,14 @@ send_hwm = 256
 receive_hwm = 256
 send_timeout = "100ms"
 shutdown_timeout = "5s"
+
+[ingest]
+enabled = false
+bind = "tcp://127.0.0.1:5557"
+trusted_network = false
+max_batch_rows = 256
+max_frame_bytes = 1048576
+receive_hwm = 32
+send_hwm = 32
+max_queue_bytes = 33554432
+max_queue_batches = 32

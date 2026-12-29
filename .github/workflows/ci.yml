@@ -17,6 +17,12 @@ jobs:
         run: python3 scripts/m9_smoke.py
       - name: Check ZeroMQ admission and receiver recovery
         run: python3 scripts/m9_pressure.py
+      - name: Verify Kraken fixtures, PostgreSQL and provider ingest
+        run: |
+          python3 -m pip install pyzmq==27.3.0 websockets==17.4
+          python3 scripts/m10_smoke.py
+          python3 scripts/m10_faults.py
+          python3 scripts/m10_ingest.py
       - name: Benchmark correctness smoke (not a performance gate)
         run: cargo run -p market-bench --release --locked -- --config benchmarks/scenarios/smoke.toml > target/benchmark-smoke.json
   docker:
@@ -25,10 +31,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify deployment report failure handling
         run: python3 -m unittest scripts.m8_smoke -v
-      - name: Build non-root release image
-        run: docker build --tag mdse:ci --file infrastructure/docker/market-data-server/Dockerfile .
+      - name: Build non-root release images
+        run: MARKET_API_TOKEN=build SYNC_PASSWORD=build LIVE_PASSWORD=build docker compose -f infrastructure/compose/compose.yaml build
       - name: Verify Compose startup, SIGTERM and persistent container replacement
-        run: python3 scripts/m8_smoke.py --image mdse:ci
+        run: python3 scripts/m8_smoke.py --image mdse:local
+      - name: Verify Kraken Compose, private reader and service replacement
+        run: sh scripts/m10_compose.sh
       - name: Show deployment verification report
         if: always()
         run: cat target/deployment/m8-smoke.json

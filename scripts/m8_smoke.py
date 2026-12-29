@@ -40,7 +40,9 @@ def main():
     args = parser.parse_args()
     token = secrets.token_urlsafe(32)
     environment = {k: v for k, v in os.environ.items() if not k.startswith(('MARKET_', 'MDSE_', 'COMPOSE_'))}
-    environment.update(MARKET_API_TOKEN=token, MDSE_IMAGE=args.image, MDSE_HTTP_PORT='0')
+    environment.update(MARKET_API_TOKEN=token, MDSE_IMAGE=args.image, MDSE_HTTP_PORT='0',
+                       SYNC_PASSWORD=secrets.token_hex(24), LIVE_PASSWORD=secrets.token_hex(24),
+                       MDSE_CONSOLE_IMAGE=os.environ.get('MDSE_CONSOLE_IMAGE', 'market-event-console:local'))
     project = f'mdse-m8-{os.getpid()}-{secrets.token_hex(4)}'
     command = ['docker', 'compose', '-f', str(COMPOSE), '-p', project]
     checks = []
@@ -61,7 +63,7 @@ def main():
         return run('inspect', '--format', expression, container)
 
     def start():
-        run('up', '-d', '--no-build', '--wait', '--wait-timeout', '90', compose=True)
+        run('up', '-d', '--no-build', '--wait', '--wait-timeout', '90', SERVICE, 'market-event-console', compose=True)
         container = run('ps', '-q', SERVICE, compose=True)
         assert container and '\n' not in container, 'expected exactly one server'
         address = run('port', SERVICE, '8080', compose=True)
@@ -144,7 +146,7 @@ def main():
             assert state['ExitCode'] == 0 and not state['OOMKilled'], state
             checks.append('SIGTERM normal shutdown exits zero without OOM')
             # Forced creation of a new container, preserving the project's named volume.
-            run('up', '-d', '--no-build', '--force-recreate', '--wait', '--wait-timeout', '90', compose=True)
+            run('up', '-d', '--no-build', '--force-recreate', '--wait', '--wait-timeout', '90', SERVICE, 'market-event-console', compose=True)
             second = run('ps', '-q', SERVICE, compose=True)
             assert second != first, 'container was not replaced'
             base = 'http://' + run('port', SERVICE, '8080', compose=True)

@@ -294,3 +294,46 @@ mod tests {
         );
     }
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IngestBatch {
+    pub schema_version: u8,
+    pub operation: String,
+    pub batch_id: String,
+    pub instrument_id: String,
+    pub price_scale: u8,
+    pub quantity_scale: u8,
+    pub settings_revision: u64,
+    pub trades: Vec<TradeRecord>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IngestAck {
+    pub schema_version: u8,
+    pub batch_id: Option<String>,
+    pub status: String,
+    pub processed: usize,
+    pub inserted: usize,
+    pub duplicates: usize,
+    pub retryable: bool,
+    pub error: Option<ApiError>,
+    pub error_index: Option<usize>,
+}
+impl IngestAck {
+    pub fn matches(&self, id: &str, n: usize) -> bool {
+        self.schema_version == 1
+            && self.batch_id.as_deref() == Some(id)
+            && self.inserted.checked_add(self.duplicates) == Some(self.processed)
+            && match self.status.as_str() {
+                "ok" => self.processed == n && self.error.is_none() && !self.retryable,
+                "partial" => {
+                    self.processed > 0
+                        && self.processed < n
+                        && self.error.is_some()
+                        && self.error_index == Some(self.processed)
+                }
+                "rejected" => self.processed == 0 && self.error.is_some(),
+                _ => false,
+            }
+    }
+}

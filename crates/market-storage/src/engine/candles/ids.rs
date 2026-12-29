@@ -10,7 +10,7 @@ const BUCKETS: usize = 32768;
 type Hot = HashMap<String, (Trade, Reservation)>;
 
 #[derive(Default)]
-pub(super) struct Ids {
+pub(in crate::engine) struct Ids {
     pub hot: Hot,
     spill: Option<Spill>,
 }

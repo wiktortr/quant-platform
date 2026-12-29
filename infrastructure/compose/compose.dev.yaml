@@ -1,0 +1,23 @@
+name: mdse-dev
+services:
+  metadata:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: kraken
+      POSTGRES_USER: mdse_sync
+      POSTGRES_PASSWORD: ${SYNC_PASSWORD:?Set a URL-safe metadata password}
+      LIVE_PASSWORD: ${LIVE_PASSWORD:?Set a URL-safe reader password}
+    ports:
+      - "127.0.0.1:${METADATA_PORT:-5432}:5432"
+    volumes:
+      - kraken-metadata:/var/lib/postgresql/data
+      - ../migrations/metadata/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ../migrations/metadata:/docker-entrypoint-initdb.d/sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mdse_sync", "-d", "kraken"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    restart: unless-stopped
+volumes:
+  kraken-metadata:

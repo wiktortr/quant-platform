@@ -8,6 +8,11 @@ High-performance specialized market data storage engine in Rust.
 Implemented baseline: MDSE v2, M1–M8 (Storage Engine MVP).
 M9 — MDSE v3 time candles implemented and verified locally. See docs/milestones/m9.md for validation status.
 
+Current implementation: M10 — Kraken integration. See docs/milestones/m10.md for verification status. Unified WebSocket is the only live API. Keep Spot live blocked until explicitly enabled by a later decision.
+
+Next milestone: M11 — multi-provider instrument catalog. Requirements only.
+ADR 0019 is proposed. Do not implement M11 or change live databases until approved.
+
 ## Mandatory reading
 
 Before modifying the repository, read:
@@ -24,18 +29,28 @@ Before modifying the repository, read:
 10. configs/default.toml
 11. docs/milestones/m9.md
 12. docs/candles-v3/ (all contracts, acceptance cases and examples)
+13. For M10 and M11, docs/milestones/m10.md, docs/kraken-m10/ and accepted ADR 0018.
+14. For M11, docs/milestones/m11.md, docs/catalog-m11/ and docs/decisions/0019-m11-instrument-catalog.md.
+
+## M11 design constraints
+
+- Keep metadata outside MDSE. Distinguish provider, venue, feed, instrument and listing. Preserve the existing MDSE UUID v7 as listing_id and immutable scales. Scope refreshes and transport aliases by feed.
+- Classify assets with kind and optional sub_kind. USDT is crypto/stablecoin. Validate the pair in PostgreSQL. Test ranking exclusions and unknown or missing classifications explicitly.
+- Preserve nanosecond boundaries, manual decisions, history and independent live/sync intent. Never turn a blocked Spot selection into derivatives automatically.
+- Treat new instrument types as catalog metadata only. No new datasets, providers, public API or UI in M11. Keep current M10 commands and deployment instructions valid until cutover.
 
 Treat C01–C11 and T01–T11 as M9 scope. Distinguish proposed contracts
 from shipped behavior. Follow ADR 0016 for M9. Extend instrument metadata directly.
 Preserve existing authentication and defer new authorization work.
-Provider synchronization and format upgrades belong to separate future tools. Examples are fixtures, not runtime defaults.
+M10 implements provider synchronization outside the engine. Format upgrades remain future work. Examples are fixtures, not runtime defaults.
 
 ## Non-negotiable requirements
 
 - Rust stable and Cargo Workspace.
 - Single-node architecture.
-- Trades plus M9 trade-price time candles only. No exchange connector or separate aggregation service.
-- No PostgreSQL or external metadata database.
+- Trades plus M9 trade-price time candles only. Keep exchange connectors and PostgreSQL outside MDSE. No separate aggregation service.
+- M10 implements two external services, market-kraken-live and market-kraken-sync. Only those services may use PostgreSQL for integration metadata, selection and synchronization progress. Never store market data in PostgreSQL.
+- Keep the M10 ZeroMQ input separate from the M9 console output. Preserve M9 contracts and obtain approval for proposed public contract changes before implementation.
 - No WAL.
 - Instrument identity is UUID v7.
 - One local instrument registry with immutable scales and optional revisioned candle settings per UUID.
@@ -63,7 +78,7 @@ Provider synchronization and format upgrades belong to separate future tools. Ex
 
 - Follow the roadmap and implement one milestone at a time.
 - Do not silently expand the project scope.
-- Do not introduce external databases, Kafka or Redis.
+- No Kafka, Redis or external databases beyond the M10 metadata exception.
 - Do not replace the storage engine with an existing database.
 - Prefer straightforward Rust over speculative optimization.
 - Keep unsafe code isolated, minimal and documented.
@@ -105,6 +120,10 @@ If a command cannot be executed, report the reason.
 
 M9 also requires T01–T11, fresh initialization, current-format restart checks, matching OpenAPI and Rust client, CI, Docker Compose
 and measured comparisons against aggregation off.
+
+M10 additionally requires K01–K16, migration and restart checks, public feed validation, M9 regressions and the M10 benchmark report.
+
+M11 additionally requires CATALOG-01–20, M9/M10 regressions, migration and rollback rehearsals, both Compose setups, RustRover verification and the measured catalog benchmark matrix in docs/catalog-m11/acceptance.md.
 
 ## Architecture changes
 

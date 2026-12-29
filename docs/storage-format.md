@@ -566,3 +566,7 @@ This file has no recovery role. A process restart rebuilds it from trades.
 Latest candle values remain memory-resident, with admission charged against
 the storage budget. Size the budget for recovery and staging as well as the
 steady state. Compaction retains a single latest snapshot per source and key.
+
+## M11 proposal
+
+The [metadata migration](catalog-m11/migration.md) preserves existing MDSE UUIDs, scales and nanosecond boundaries. Segment contents, paths, CURRENT, committed_rows, recovery and durability remain unchanged. No catalog columns are added to MDSE.

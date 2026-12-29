@@ -1,0 +1,760 @@
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "legacy", "rep": 0, "us": 2551, "samples": [[1238, 2097, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "legacy", "rep": 1, "us": 2192, "samples": [[1023, 2064, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "legacy", "rep": 2, "us": 1827, "samples": [[1099, 1703, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "rest", "rep": 0, "us": 1706, "samples": [[1076, 1596, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "rest", "rep": 1, "us": 1502, "samples": [[827, 1400, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "rest", "rep": 2, "us": 1499, "samples": [[789, 1391, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "zmq", "rep": 0, "us": 2186, "samples": [[1359, 2073, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "zmq", "rep": 1, "us": 1883, "samples": [[1086, 1731, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "zmq", "rep": 2, "us": 1691, "samples": [[984, 1604, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "both", "rep": 0, "us": 2499, "samples": [[1027, 2051, 1], [1288, 2054, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "both", "rep": 1, "us": 2721, "samples": [[1358, 1978, 1], [1670, 2246, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 1, "path": "both", "rep": 2, "us": 1830, "samples": [[968, 1626, 1], [1039, 1542, 1]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "legacy", "rep": 0, "us": 1866, "samples": [[1238, 1745, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "legacy", "rep": 1, "us": 2382, "samples": [[1403, 2207, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "legacy", "rep": 2, "us": 2588, "samples": [[1737, 2407, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "rest", "rep": 0, "us": 2769, "samples": [[1943, 2595, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "rest", "rep": 1, "us": 2939, "samples": [[1845, 2722, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "rest", "rep": 2, "us": 2894, "samples": [[1911, 2713, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "zmq", "rep": 0, "us": 2722, "samples": [[1840, 2537, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "zmq", "rep": 1, "us": 3041, "samples": [[1895, 2850, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "zmq", "rep": 2, "us": 2720, "samples": [[1771, 2552, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "both", "rep": 0, "us": 3629, "samples": [[1849, 3152, 64], [2341, 3085, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "both", "rep": 1, "us": 4066, "samples": [[2052, 3306, 64], [2595, 3535, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 64, "path": "both", "rep": 2, "us": 3615, "samples": [[1782, 3148, 64], [2319, 3077, 64]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "legacy", "rep": 0, "us": 5813, "samples": [[4417, 5444, 256]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "legacy", "rep": 1, "us": 5438, "samples": [[3859, 5076, 256]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "legacy", "rep": 2, "us": 5221, "samples": [[3852, 4903, 256]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "rest", "rep": 0, "us": 7413, "samples": [[6026, 7067, 256]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "rest", "rep": 1, "us": 5883, "samples": [[4496, 5548, 256]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "rest", "rep": 2, "us": 5829, "samples": [[4319, 5512, 256]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "zmq", "rep": 0, "us": 5478, "samples": [[4065, 5154, 256]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "zmq", "rep": 1, "us": 5807, "samples": [[4290, 5460, 256]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "zmq", "rep": 2, "us": 5666, "samples": [[4179, 5328, 256]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "both", "rep": 0, "us": 9316, "samples": [[4327, 8070, 256], [6500, 8040, 256]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "both", "rep": 1, "us": 8315, "samples": [[3646, 7151, 256], [5692, 7221, 256]]}
+{"mode": 0, "n": 1, "fault": "base", "size": 256, "path": "both", "rep": 2, "us": 7834, "samples": [[3006, 6185, 256], [5045, 7021, 256]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "legacy", "rep": 0, "us": 1263, "samples": [[765, 1188, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "legacy", "rep": 1, "us": 1212, "samples": [[708, 1135, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "legacy", "rep": 2, "us": 908, "samples": [[470, 836, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "rest", "rep": 0, "us": 3705, "samples": [[3163, 3608, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "rest", "rep": 1, "us": 938, "samples": [[549, 852, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "rest", "rep": 2, "us": 901, "samples": [[480, 822, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "zmq", "rep": 0, "us": 1677, "samples": [[961, 1552, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "zmq", "rep": 1, "us": 1580, "samples": [[897, 1454, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "zmq", "rep": 2, "us": 1982, "samples": [[1086, 1866, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "both", "rep": 0, "us": 8423, "samples": [[2102, 3818, 1], [2179, 8112, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "both", "rep": 1, "us": 3418, "samples": [[2185, 3157, 1], [1693, 2971, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 1, "path": "both", "rep": 2, "us": 5908, "samples": [[4498, 5589, 1], [4016, 5553, 1]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "legacy", "rep": 0, "us": 2671, "samples": [[1076, 1652, 64]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "legacy", "rep": 1, "us": 1985, "samples": [[1257, 1746, 64]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "legacy", "rep": 2, "us": 19247, "samples": [[9764, 19017, 64]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "rest", "rep": 0, "us": 20025, "samples": [[12710, 19582, 64]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "rest", "rep": 1, "us": 2543, "samples": [[1721, 2362, 63]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "rest", "rep": 2, "us": 2796, "samples": [[1881, 2572, 63]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "zmq", "rep": 0, "us": 1397, "samples": [[1070, 1336, 64]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "zmq", "rep": 1, "us": 2264, "samples": [[1487, 2094, 63]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "zmq", "rep": 2, "us": 2239, "samples": [[1306, 2087, 64]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "both", "rep": 0, "us": 3773, "samples": [[1883, 3111, 63], [2279, 3175, 63]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "both", "rep": 1, "us": 3550, "samples": [[1690, 2924, 64], [2199, 3019, 63]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 64, "path": "both", "rep": 2, "us": 3431, "samples": [[1798, 3149, 63], [2373, 2923, 64]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "legacy", "rep": 0, "us": 3054, "samples": [[2262, 2896, 256]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "legacy", "rep": 1, "us": 4785, "samples": [[3508, 4523, 256]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "legacy", "rep": 2, "us": 5055, "samples": [[3791, 4735, 256]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "rest", "rep": 0, "us": 7983, "samples": [[6960, 7663, 253]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "rest", "rep": 1, "us": 4519, "samples": [[3220, 4266, 254]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "rest", "rep": 2, "us": 6567, "samples": [[5157, 6226, 253]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "zmq", "rep": 0, "us": 3512, "samples": [[2503, 3216, 253]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "zmq", "rep": 1, "us": 4351, "samples": [[2876, 4076, 254]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "zmq", "rep": 2, "us": 5253, "samples": [[3937, 4918, 253]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "both", "rep": 0, "us": 238128, "samples": [[233078, 237212, 254], [235077, 236875, 253]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "both", "rep": 1, "us": 10595, "samples": [[4342, 9301, 254], [6651, 9335, 253]]}
+{"mode": 0, "n": 1, "fault": "repeat", "size": 256, "path": "both", "rep": 2, "us": 9207, "samples": [[4556, 7933, 254], [6431, 7965, 253]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "legacy", "rep": 0, "us": 2606, "samples": [[1511, 2459, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "legacy", "rep": 1, "us": 1478, "samples": [[794, 1374, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "legacy", "rep": 2, "us": 1310, "samples": [[703, 1199, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "rest", "rep": 0, "us": 114458, "samples": [[113635, 114353, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "rest", "rep": 1, "us": 1777, "samples": [[993, 1667, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "rest", "rep": 2, "us": 1766, "samples": [[1070, 1659, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "zmq", "rep": 0, "us": 1924, "samples": [[1169, 1812, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "zmq", "rep": 1, "us": 2102, "samples": [[1310, 1979, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "zmq", "rep": 2, "us": 1809, "samples": [[1103, 1703, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "both", "rep": 0, "us": 2289, "samples": [[1158, 2091, 1], [1329, 1948, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "both", "rep": 1, "us": 1905, "samples": [[1167, 1804, 1], [835, 1582, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 1, "path": "both", "rep": 2, "us": 2191, "samples": [[1290, 2009, 1], [930, 1875, 1]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "legacy", "rep": 0, "us": 3416, "samples": [[2443, 3209, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "legacy", "rep": 1, "us": 2563, "samples": [[1719, 2310, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "legacy", "rep": 2, "us": 2208, "samples": [[1455, 2056, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "rest", "rep": 0, "us": 114126, "samples": [[112893, 113950, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "rest", "rep": 1, "us": 3293, "samples": [[2131, 2996, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "rest", "rep": 2, "us": 2930, "samples": [[1977, 2758, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "zmq", "rep": 0, "us": 3117, "samples": [[2172, 2961, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "zmq", "rep": 1, "us": 2704, "samples": [[1787, 2550, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "zmq", "rep": 2, "us": 3047, "samples": [[2150, 2894, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "both", "rep": 0, "us": 3827, "samples": [[1848, 3092, 64], [2466, 3232, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "both", "rep": 1, "us": 4283, "samples": [[2399, 3651, 64], [2534, 3335, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 64, "path": "both", "rep": 2, "us": 3612, "samples": [[1784, 2970, 64], [2240, 3064, 64]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "legacy", "rep": 0, "us": 5999, "samples": [[4520, 5668, 256]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "legacy", "rep": 1, "us": 5421, "samples": [[4023, 5043, 256]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "legacy", "rep": 2, "us": 4771, "samples": [[3494, 4464, 256]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "rest", "rep": 0, "us": 118176, "samples": [[116485, 117801, 256]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "rest", "rep": 1, "us": 6243, "samples": [[4760, 5881, 256]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "rest", "rep": 2, "us": 6546, "samples": [[4956, 6151, 256]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "zmq", "rep": 0, "us": 6131, "samples": [[4452, 5770, 256]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "zmq", "rep": 1, "us": 5100, "samples": [[3632, 4802, 256]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "zmq", "rep": 2, "us": 5786, "samples": [[4243, 5423, 256]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "both", "rep": 0, "us": 8773, "samples": [[4591, 7639, 256], [5921, 7347, 256]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "both", "rep": 1, "us": 9042, "samples": [[4226, 7638, 256], [6125, 7790, 256]]}
+{"mode": 0, "n": 1, "fault": "slow", "size": 256, "path": "both", "rep": 2, "us": 11684, "samples": [[4715, 10294, 256], [8770, 10318, 256]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 0, "us": 2885, "samples": [[2072, 2731, 1]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 1, "us": 2463, "samples": [[1771, 2353, 1]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 2, "us": 2733, "samples": [[1969, 2608, 1]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 1, "path": "both", "rep": 0, "us": 2633, "samples": [[1784, 2490, 1], [1261, 1940, 1]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 1, "path": "both", "rep": 1, "us": 3338, "samples": [[2468, 3214, 1], [1704, 2590, 1]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 1, "path": "both", "rep": 2, "us": 2777, "samples": [[2120, 2632, 1], [1005, 1767, 1]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 0, "us": 4092, "samples": [[3122, 3855, 64]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 1, "us": 3643, "samples": [[2682, 3454, 64]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 2, "us": 3678, "samples": [[2774, 3507, 64]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 64, "path": "both", "rep": 0, "us": 4178, "samples": [[2882, 3945, 64], [2378, 3467, 64]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 64, "path": "both", "rep": 1, "us": 4386, "samples": [[3088, 3901, 64], [2562, 3865, 64]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 64, "path": "both", "rep": 2, "us": 3635, "samples": [[2680, 3355, 64], [2182, 3109, 64]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 0, "us": 7249, "samples": [[5707, 6923, 256]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 1, "us": 7641, "samples": [[6000, 7256, 256]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 2, "us": 7696, "samples": [[6005, 7240, 256]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 256, "path": "both", "rep": 0, "us": 10178, "samples": [[7980, 9792, 256], [6912, 8424, 256]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 256, "path": "both", "rep": 1, "us": 1425585, "samples": [[1422218, 1425171, 256], [1420118, 1421936, 256]]}
+{"mode": 0, "n": 1, "fault": "reconnect", "size": 256, "path": "both", "rep": 2, "us": 11570, "samples": [[9210, 11147, 256], [8424, 9660, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "legacy", "rep": 0, "us": 1633, "samples": [[1031, 1489, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "legacy", "rep": 1, "us": 1159, "samples": [[721, 1080, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "legacy", "rep": 2, "us": 1037, "samples": [[641, 980, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "rest", "rep": 0, "us": 1588, "samples": [[812, 1464, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "rest", "rep": 1, "us": 1944, "samples": [[1135, 1772, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "rest", "rep": 2, "us": 1731, "samples": [[1105, 1619, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "zmq", "rep": 0, "us": 1906, "samples": [[1162, 1792, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "zmq", "rep": 1, "us": 1812, "samples": [[1108, 1713, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "zmq", "rep": 2, "us": 2171, "samples": [[1383, 2072, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "both", "rep": 0, "us": 2273, "samples": [[1373, 2162, 1], [1020, 1841, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "both", "rep": 1, "us": 2031, "samples": [[1155, 1935, 1], [755, 1567, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 1, "path": "both", "rep": 2, "us": 2339, "samples": [[1149, 1743, 1], [872, 2101, 1]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "legacy", "rep": 0, "us": 2678, "samples": [[1690, 2493, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "legacy", "rep": 1, "us": 2589, "samples": [[1629, 2386, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "legacy", "rep": 2, "us": 2974, "samples": [[1535, 2767, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "rest", "rep": 0, "us": 3099, "samples": [[2103, 2909, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "rest", "rep": 1, "us": 2277, "samples": [[1621, 2118, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "rest", "rep": 2, "us": 2179, "samples": [[1252, 2004, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "zmq", "rep": 0, "us": 3368, "samples": [[2198, 3189, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "zmq", "rep": 1, "us": 5223, "samples": [[3821, 4986, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "zmq", "rep": 2, "us": 3044, "samples": [[1930, 2856, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "both", "rep": 0, "us": 4260, "samples": [[1866, 3277, 64], [2525, 3697, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "both", "rep": 1, "us": 4514, "samples": [[2273, 3731, 64], [2675, 3655, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 64, "path": "both", "rep": 2, "us": 4884, "samples": [[2100, 3782, 64], [3045, 4276, 64]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "legacy", "rep": 0, "us": 4759, "samples": [[3292, 4401, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "legacy", "rep": 1, "us": 7672, "samples": [[5304, 7242, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "legacy", "rep": 2, "us": 6624, "samples": [[4775, 6238, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "rest", "rep": 0, "us": 5487, "samples": [[3860, 5127, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "rest", "rep": 1, "us": 4349, "samples": [[3261, 4068, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "rest", "rep": 2, "us": 4883, "samples": [[3596, 4598, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "zmq", "rep": 0, "us": 4132, "samples": [[2886, 3873, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "zmq", "rep": 1, "us": 5650, "samples": [[4222, 5379, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "zmq", "rep": 2, "us": 6091, "samples": [[4257, 5727, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "both", "rep": 0, "us": 10106, "samples": [[4350, 8596, 256], [6865, 8811, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "both", "rep": 1, "us": 11894, "samples": [[5790, 9208, 256], [8442, 10593, 256]]}
+{"mode": 0, "n": 10, "fault": "base", "size": 256, "path": "both", "rep": 2, "us": 9828, "samples": [[5322, 8638, 256], [6681, 8185, 256]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "legacy", "rep": 0, "us": 1678, "samples": [[991, 1582, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "legacy", "rep": 1, "us": 1057, "samples": [[571, 980, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "legacy", "rep": 2, "us": 1446, "samples": [[763, 1370, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "rest", "rep": 0, "us": 1904, "samples": [[1140, 1794, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "rest", "rep": 1, "us": 1864, "samples": [[1098, 1732, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "rest", "rep": 2, "us": 1909, "samples": [[1183, 1809, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "zmq", "rep": 0, "us": 2557, "samples": [[1685, 2426, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "zmq", "rep": 1, "us": 1976, "samples": [[1091, 1851, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "zmq", "rep": 2, "us": 2237, "samples": [[1257, 2056, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "both", "rep": 0, "us": 3398, "samples": [[2702, 3306, 1], [2385, 3031, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "both", "rep": 1, "us": 7822, "samples": [[3720, 7752, 1], [2146, 7164, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 1, "path": "both", "rep": 2, "us": 3089, "samples": [[1914, 2745, 1], [1461, 2794, 1]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "legacy", "rep": 0, "us": 4444, "samples": [[3376, 4217, 64]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "legacy", "rep": 1, "us": 2830, "samples": [[1864, 2711, 64]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "legacy", "rep": 2, "us": 2493, "samples": [[1498, 2348, 64]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "rest", "rep": 0, "us": 2204, "samples": [[1521, 2065, 63]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "rest", "rep": 1, "us": 2357, "samples": [[1530, 2207, 64]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "rest", "rep": 2, "us": 2315, "samples": [[1607, 2165, 63]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "zmq", "rep": 0, "us": 2350, "samples": [[1279, 2183, 63]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "zmq", "rep": 1, "us": 2340, "samples": [[1374, 2181, 64]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "zmq", "rep": 2, "us": 2101, "samples": [[1278, 1928, 63]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "both", "rep": 0, "us": 3560, "samples": [[1694, 2843, 63], [2281, 2998, 64]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "both", "rep": 1, "us": 3213, "samples": [[1452, 2631, 63], [1957, 2721, 63]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 64, "path": "both", "rep": 2, "us": 3335, "samples": [[1529, 2659, 64], [2038, 2835, 63]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "legacy", "rep": 0, "us": 4620, "samples": [[3341, 4287, 256]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "legacy", "rep": 1, "us": 6102, "samples": [[4225, 5734, 256]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "legacy", "rep": 2, "us": 7202, "samples": [[5412, 6776, 256]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "rest", "rep": 0, "us": 7357, "samples": [[5466, 6874, 254]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "rest", "rep": 1, "us": 303720, "samples": [[301791, 303314, 253]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "rest", "rep": 2, "us": 6293, "samples": [[4783, 5925, 253]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "zmq", "rep": 0, "us": 8134, "samples": [[4694, 7720, 254]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "zmq", "rep": 1, "us": 7401, "samples": [[5319, 6995, 253]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "zmq", "rep": 2, "us": 6799, "samples": [[4745, 6300, 254]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "both", "rep": 0, "us": 10631, "samples": [[4792, 9083, 253], [7223, 8962, 254]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "both", "rep": 1, "us": 10572, "samples": [[5292, 9175, 253], [7442, 9083, 254]]}
+{"mode": 0, "n": 10, "fault": "repeat", "size": 256, "path": "both", "rep": 2, "us": 9848, "samples": [[4737, 8664, 253], [6359, 8198, 253]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "legacy", "rep": 0, "us": 2056, "samples": [[1302, 1906, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "legacy", "rep": 1, "us": 1945, "samples": [[1231, 1814, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "legacy", "rep": 2, "us": 2056, "samples": [[1241, 1899, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "rest", "rep": 0, "us": 2274, "samples": [[1506, 2160, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "rest", "rep": 1, "us": 1755, "samples": [[1110, 1632, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "rest", "rep": 2, "us": 2446, "samples": [[1603, 2329, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "zmq", "rep": 0, "us": 2154, "samples": [[1381, 2039, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "zmq", "rep": 1, "us": 1326, "samples": [[710, 1257, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "zmq", "rep": 2, "us": 1386, "samples": [[873, 1308, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "both", "rep": 0, "us": 1310, "samples": [[991, 1245, 1], [833, 1170, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "both", "rep": 1, "us": 3001, "samples": [[1734, 2080, 1], [1273, 1787, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 1, "path": "both", "rep": 2, "us": 1208, "samples": [[661, 1046, 1], [448, 904, 1]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "legacy", "rep": 0, "us": 1648, "samples": [[1071, 1535, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "legacy", "rep": 1, "us": 966, "samples": [[687, 898, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "legacy", "rep": 2, "us": 5437, "samples": [[4894, 5334, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "rest", "rep": 0, "us": 1786, "samples": [[1030, 1678, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "rest", "rep": 1, "us": 3491, "samples": [[2233, 3016, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "rest", "rep": 2, "us": 2963, "samples": [[2014, 2732, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "zmq", "rep": 0, "us": 3465, "samples": [[2476, 3270, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "zmq", "rep": 1, "us": 333394, "samples": [[332081, 333192, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "zmq", "rep": 2, "us": 3188, "samples": [[2115, 3001, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "both", "rep": 0, "us": 3957, "samples": [[1866, 3164, 64], [2541, 3397, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "both", "rep": 1, "us": 5269, "samples": [[2481, 4433, 64], [3647, 4710, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 64, "path": "both", "rep": 2, "us": 4454, "samples": [[2174, 3629, 64], [2725, 3719, 64]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "legacy", "rep": 0, "us": 5169, "samples": [[3859, 4826, 256]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "legacy", "rep": 1, "us": 5509, "samples": [[4118, 5134, 256]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "legacy", "rep": 2, "us": 6585, "samples": [[4563, 5647, 256]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "rest", "rep": 0, "us": 5930, "samples": [[4643, 5574, 256]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "rest", "rep": 1, "us": 5549, "samples": [[4231, 5206, 256]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "rest", "rep": 2, "us": 6386, "samples": [[4952, 6050, 256]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "zmq", "rep": 0, "us": 7090, "samples": [[5242, 6699, 256]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "zmq", "rep": 1, "us": 7090, "samples": [[5395, 6675, 256]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "zmq", "rep": 2, "us": 6652, "samples": [[4905, 6285, 256]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "both", "rep": 0, "us": 8719, "samples": [[4530, 7433, 256], [6009, 7454, 256]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "both", "rep": 1, "us": 8549, "samples": [[4354, 7379, 256], [6138, 7438, 256]]}
+{"mode": 0, "n": 10, "fault": "slow", "size": 256, "path": "both", "rep": 2, "us": 10128, "samples": [[5123, 8806, 256], [6944, 8648, 256]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 0, "us": 2929, "samples": [[2188, 2777, 1]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 1, "us": 2940, "samples": [[1993, 2780, 1]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 2, "us": 2636, "samples": [[1826, 2507, 1]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 1, "path": "both", "rep": 0, "us": 3338, "samples": [[2246, 2854, 1], [1378, 2047, 1]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 1, "path": "both", "rep": 1, "us": 2761, "samples": [[2155, 2654, 1], [1330, 2156, 1]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 1, "path": "both", "rep": 2, "us": 6768, "samples": [[6041, 6679, 1], [3584, 5657, 1]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 0, "us": 3494, "samples": [[2541, 3253, 64]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 1, "us": 3772, "samples": [[2902, 3580, 64]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 2, "us": 3364, "samples": [[2171, 2735, 64]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 64, "path": "both", "rep": 0, "us": 4089, "samples": [[2697, 3626, 64], [1962, 3370, 64]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 64, "path": "both", "rep": 1, "us": 5506, "samples": [[3338, 5207, 64], [2219, 4105, 64]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 64, "path": "both", "rep": 2, "us": 5680, "samples": [[4174, 5448, 64], [2773, 4285, 64]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 0, "us": 8194, "samples": [[6254, 7798, 256]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 1, "us": 8773, "samples": [[7190, 8411, 256]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 2, "us": 8686, "samples": [[7369, 8267, 256]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 256, "path": "both", "rep": 0, "us": 12461, "samples": [[9116, 11388, 256], [7608, 10779, 256]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 256, "path": "both", "rep": 1, "us": 12264, "samples": [[8832, 11519, 256], [7572, 10871, 256]]}
+{"mode": 0, "n": 10, "fault": "reconnect", "size": 256, "path": "both", "rep": 2, "us": 13909, "samples": [[9611, 13501, 256], [8198, 12465, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "legacy", "rep": 0, "us": 1817, "samples": [[1006, 1658, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "legacy", "rep": 1, "us": 2026, "samples": [[1262, 1890, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "legacy", "rep": 2, "us": 1770, "samples": [[1056, 1658, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "rest", "rep": 0, "us": 1848, "samples": [[1153, 1715, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "rest", "rep": 1, "us": 1632, "samples": [[1034, 1542, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "rest", "rep": 2, "us": 1665, "samples": [[1019, 1562, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "zmq", "rep": 0, "us": 2343, "samples": [[1627, 2246, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "zmq", "rep": 1, "us": 2695, "samples": [[1072, 2584, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "zmq", "rep": 2, "us": 3238, "samples": [[2252, 3118, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "both", "rep": 0, "us": 2571, "samples": [[1275, 2336, 1], [1592, 2264, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "both", "rep": 1, "us": 3309, "samples": [[2074, 3042, 1], [2310, 3033, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 1, "path": "both", "rep": 2, "us": 2379, "samples": [[1654, 2270, 1], [1170, 1875, 1]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "legacy", "rep": 0, "us": 2942, "samples": [[1890, 2690, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "legacy", "rep": 1, "us": 2686, "samples": [[1784, 2492, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "legacy", "rep": 2, "us": 2807, "samples": [[1737, 2439, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "rest", "rep": 0, "us": 2652, "samples": [[1839, 2454, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "rest", "rep": 1, "us": 3045, "samples": [[2139, 2849, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "rest", "rep": 2, "us": 2807, "samples": [[1950, 2624, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "zmq", "rep": 0, "us": 3164, "samples": [[2040, 2972, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "zmq", "rep": 1, "us": 3046, "samples": [[1972, 2856, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "zmq", "rep": 2, "us": 2921, "samples": [[1913, 2728, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "both", "rep": 0, "us": 3936, "samples": [[1788, 3161, 64], [2566, 3365, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "both", "rep": 1, "us": 3964, "samples": [[1800, 3238, 64], [2627, 3420, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 64, "path": "both", "rep": 2, "us": 3826, "samples": [[1896, 3176, 64], [2411, 3238, 64]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "legacy", "rep": 0, "us": 5763, "samples": [[4221, 5389, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "legacy", "rep": 1, "us": 5452, "samples": [[3971, 5071, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "legacy", "rep": 2, "us": 5605, "samples": [[4173, 5235, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "rest", "rep": 0, "us": 6058, "samples": [[4685, 5705, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "rest", "rep": 1, "us": 5697, "samples": [[4315, 5388, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "rest", "rep": 2, "us": 6111, "samples": [[4694, 5764, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "zmq", "rep": 0, "us": 5673, "samples": [[4162, 5321, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "zmq", "rep": 1, "us": 5859, "samples": [[4261, 5504, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "zmq", "rep": 2, "us": 5763, "samples": [[4129, 5405, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "both", "rep": 0, "us": 9345, "samples": [[4582, 8132, 256], [6505, 8080, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "both", "rep": 1, "us": 9160, "samples": [[4331, 7813, 256], [6409, 8054, 256]]}
+{"mode": 0, "n": 100, "fault": "base", "size": 256, "path": "both", "rep": 2, "us": 9579, "samples": [[4838, 8246, 256], [6495, 8172, 256]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "legacy", "rep": 0, "us": 1863, "samples": [[1079, 1709, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "legacy", "rep": 1, "us": 2061, "samples": [[1226, 1852, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "legacy", "rep": 2, "us": 1724, "samples": [[992, 1567, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "rest", "rep": 0, "us": 2023, "samples": [[1298, 1888, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "rest", "rep": 1, "us": 1921, "samples": [[1180, 1803, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "rest", "rep": 2, "us": 2163, "samples": [[1449, 2022, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "zmq", "rep": 0, "us": 1684, "samples": [[1064, 1554, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "zmq", "rep": 1, "us": 2369, "samples": [[1426, 2261, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "zmq", "rep": 2, "us": 1666, "samples": [[996, 1549, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "both", "rep": 0, "us": 2771, "samples": [[1026, 2239, 1], [1759, 2501, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "both", "rep": 1, "us": 2517, "samples": [[1294, 2165, 1], [1495, 2213, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 1, "path": "both", "rep": 2, "us": 2515, "samples": [[1507, 2374, 1], [1073, 2131, 1]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "legacy", "rep": 0, "us": 3009, "samples": [[2006, 2817, 64]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "legacy", "rep": 1, "us": 2857, "samples": [[1728, 2653, 64]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "legacy", "rep": 2, "us": 2316, "samples": [[1527, 2131, 64]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "rest", "rep": 0, "us": 2721, "samples": [[1706, 2537, 64]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "rest", "rep": 1, "us": 2996, "samples": [[2055, 2800, 63]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "rest", "rep": 2, "us": 2899, "samples": [[1937, 2694, 63]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "zmq", "rep": 0, "us": 2516, "samples": [[1605, 2336, 64]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "zmq", "rep": 1, "us": 2020, "samples": [[1303, 1880, 63]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "zmq", "rep": 2, "us": 2815, "samples": [[1839, 2647, 63]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "both", "rep": 0, "us": 4283, "samples": [[1913, 3435, 64], [2641, 3684, 63]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "both", "rep": 1, "us": 4677, "samples": [[2360, 3766, 64], [3012, 4107, 63]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 64, "path": "both", "rep": 2, "us": 4841, "samples": [[2178, 3845, 63], [3056, 4200, 64]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "legacy", "rep": 0, "us": 6283, "samples": [[4597, 5826, 256]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "legacy", "rep": 1, "us": 5488, "samples": [[4072, 5077, 256]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "legacy", "rep": 2, "us": 5731, "samples": [[4193, 5367, 256]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "rest", "rep": 0, "us": 7142, "samples": [[5298, 6707, 253]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "rest", "rep": 1, "us": 7032, "samples": [[5280, 6621, 254]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "rest", "rep": 2, "us": 7282, "samples": [[4939, 6784, 253]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "zmq", "rep": 0, "us": 6984, "samples": [[4255, 5438, 253]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "zmq", "rep": 1, "us": 7155, "samples": [[5115, 6759, 254]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "zmq", "rep": 2, "us": 6960, "samples": [[4977, 6534, 253]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "both", "rep": 0, "us": 13977, "samples": [[5199, 9441, 254], [7670, 12587, 253]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "both", "rep": 1, "us": 14861, "samples": [[7366, 13758, 254], [10581, 13038, 253]]}
+{"mode": 0, "n": 100, "fault": "repeat", "size": 256, "path": "both", "rep": 2, "us": 10985, "samples": [[5776, 9409, 253], [7622, 9605, 254]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "legacy", "rep": 0, "us": 2689, "samples": [[1688, 2363, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "legacy", "rep": 1, "us": 1772, "samples": [[1044, 1639, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "legacy", "rep": 2, "us": 2377, "samples": [[1579, 2258, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "rest", "rep": 0, "us": 3544, "samples": [[2018, 2570, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "rest", "rep": 1, "us": 2907, "samples": [[1868, 2811, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "rest", "rep": 2, "us": 1880, "samples": [[1192, 1782, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "zmq", "rep": 0, "us": 2511, "samples": [[1478, 2365, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "zmq", "rep": 1, "us": 1830, "samples": [[1127, 1727, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "zmq", "rep": 2, "us": 1849, "samples": [[1043, 1733, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "both", "rep": 0, "us": 2515, "samples": [[1623, 2186, 1], [1230, 2189, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "both", "rep": 1, "us": 2522, "samples": [[1326, 2039, 1], [1552, 2221, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 1, "path": "both", "rep": 2, "us": 2652, "samples": [[1484, 2315, 1], [1663, 2332, 1]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "legacy", "rep": 0, "us": 2449, "samples": [[1692, 2292, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "legacy", "rep": 1, "us": 2817, "samples": [[1856, 2561, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "legacy", "rep": 2, "us": 2761, "samples": [[1858, 2579, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "rest", "rep": 0, "us": 3943, "samples": [[2822, 3633, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "rest", "rep": 1, "us": 2755, "samples": [[1942, 2590, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "rest", "rep": 2, "us": 3613, "samples": [[2425, 3366, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "zmq", "rep": 0, "us": 4101, "samples": [[2588, 3879, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "zmq", "rep": 1, "us": 4337, "samples": [[2781, 3973, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "zmq", "rep": 2, "us": 3546, "samples": [[2289, 3256, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "both", "rep": 0, "us": 7888, "samples": [[5384, 6923, 64], [5111, 6157, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "both", "rep": 1, "us": 7849, "samples": [[5207, 6659, 64], [4682, 6005, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 64, "path": "both", "rep": 2, "us": 7300, "samples": [[4836, 6765, 64], [4144, 5276, 64]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "legacy", "rep": 0, "us": 7407, "samples": [[4564, 5982, 256]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "legacy", "rep": 1, "us": 6947, "samples": [[5394, 6464, 256]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "legacy", "rep": 2, "us": 6787, "samples": [[5087, 6393, 256]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "rest", "rep": 0, "us": 8373, "samples": [[6501, 7857, 256]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "rest", "rep": 1, "us": 9863, "samples": [[6842, 9060, 256]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "rest", "rep": 2, "us": 9324, "samples": [[6271, 8576, 256]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "zmq", "rep": 0, "us": 8788, "samples": [[6241, 8195, 256]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "zmq", "rep": 1, "us": 7308, "samples": [[5151, 6751, 256]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "zmq", "rep": 2, "us": 9575, "samples": [[7634, 9221, 256]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "both", "rep": 0, "us": 11112, "samples": [[5367, 9449, 256], [7576, 9534, 256]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "both", "rep": 1, "us": 9813, "samples": [[5119, 8482, 256], [7034, 8486, 256]]}
+{"mode": 0, "n": 100, "fault": "slow", "size": 256, "path": "both", "rep": 2, "us": 8871, "samples": [[4859, 7570, 256], [5896, 7102, 256]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 0, "us": 3249, "samples": [[2381, 3106, 1]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 1, "us": 2840, "samples": [[2043, 2727, 1]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 2, "us": 2561, "samples": [[1861, 2450, 1]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 1, "path": "both", "rep": 0, "us": 3318, "samples": [[2355, 3181, 1], [1776, 2493, 1]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 1, "path": "both", "rep": 1, "us": 3127, "samples": [[2257, 2982, 1], [1435, 2438, 1]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 1, "path": "both", "rep": 2, "us": 3421, "samples": [[2676, 3286, 1], [1126, 2275, 1]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 0, "us": 5372, "samples": [[4310, 5100, 64]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 1, "us": 4254, "samples": [[3059, 4048, 64]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 2, "us": 3775, "samples": [[2820, 3598, 64]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 64, "path": "both", "rep": 0, "us": 4009, "samples": [[2857, 3818, 64], [2324, 3200, 64]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 64, "path": "both", "rep": 1, "us": 4642, "samples": [[3357, 4444, 64], [2817, 3824, 64]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 64, "path": "both", "rep": 2, "us": 5515, "samples": [[3897, 5139, 64], [3230, 4841, 64]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 0, "us": 8096, "samples": [[6380, 7693, 256]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 1, "us": 7415, "samples": [[6012, 7077, 256]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 2, "us": 7604, "samples": [[6103, 7235, 256]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 256, "path": "both", "rep": 0, "us": 8028, "samples": [[7186, 7592, 256], [6193, 6849, 256]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 256, "path": "both", "rep": 1, "us": 8145, "samples": [[6169, 7775, 256], [5117, 6422, 256]]}
+{"mode": 0, "n": 100, "fault": "reconnect", "size": 256, "path": "both", "rep": 2, "us": 9655, "samples": [[7683, 9341, 256], [6636, 8102, 256]]}
+{"mode": 0, "metrics": {"mdse_managed_memory_bytes": 194834850, "mdse_events_pending": 0, "mdse_events_pending_bytes": 0, "mdse_events_peak_pending": 3882, "mdse_events_peak_bytes": 1104296, "mdse_events_retries_total": 1, "mdse_events_errors_total": 0, "mdse_events_sent_bytes_total": 14776373, "mdse_events_rejected_batches_total": 0, "mdse_events_accepted_total{event=\"trade.accepted\"}": 51987, "mdse_events_sent_total{event=\"trade.accepted\"}": 51987, "mdse_events_accepted_total{event=\"candle.received\"}": 0, "mdse_events_sent_total{event=\"candle.received\"}": 0, "mdse_events_accepted_total{event=\"candle.aggregated\"}": 0, "mdse_events_sent_total{event=\"candle.aggregated\"}": 0}, "startup": 0.12830454199865926, "stats": {"accepted": "43320", "conflicts": "0", "duplicates": "5893", "limits": {"bind": "tcp://127.0.0.1:59511", "enabled": true, "max_batch_rows": 256, "max_frame_bytes": 1048576, "max_queue_batches": 32, "max_queue_bytes": 33554432, "receive_hwm": 32, "send_hwm": 32, "trusted_network": false}, "partial": "0", "processing_us": "8778426", "rejected": "0", "retention_enabled": false, "retention_ns": "2592000000000000"}, "events": 51987, "expected": 51987}
+{"mode": 0, "usage": {"user": 2.92565, "system": 11.986115, "rss": 58671104}, "restart": 1.5449734579960932, "bytes": 3707092}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "legacy", "rep": 0, "us": 1863, "samples": [[958, 1689, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "legacy", "rep": 1, "us": 1828, "samples": [[1004, 1713, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "legacy", "rep": 2, "us": 1549, "samples": [[908, 1449, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "rest", "rep": 0, "us": 1640, "samples": [[951, 1546, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "rest", "rep": 1, "us": 1572, "samples": [[1020, 1478, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "rest", "rep": 2, "us": 1341, "samples": [[811, 1269, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "zmq", "rep": 0, "us": 1635, "samples": [[1017, 1553, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "zmq", "rep": 1, "us": 1613, "samples": [[952, 1545, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "zmq", "rep": 2, "us": 1352, "samples": [[790, 1241, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "both", "rep": 0, "us": 1548, "samples": [[721, 1184, 1], [899, 1352, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "both", "rep": 1, "us": 2302, "samples": [[981, 1786, 1], [1343, 2117, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 1, "path": "both", "rep": 2, "us": 3347, "samples": [[1630, 2994, 1], [1148, 3025, 1]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "legacy", "rep": 0, "us": 5966, "samples": [[5294, 5805, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "legacy", "rep": 1, "us": 4260, "samples": [[3558, 4147, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "legacy", "rep": 2, "us": 4987, "samples": [[3993, 4845, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "rest", "rep": 0, "us": 5417, "samples": [[4325, 5215, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "rest", "rep": 1, "us": 7263, "samples": [[6223, 7054, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "rest", "rep": 2, "us": 7424, "samples": [[6150, 7237, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "zmq", "rep": 0, "us": 6786, "samples": [[5612, 6593, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "zmq", "rep": 1, "us": 5032, "samples": [[4167, 4891, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "zmq", "rep": 2, "us": 4622, "samples": [[3727, 4493, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "both", "rep": 0, "us": 8310, "samples": [[3978, 7672, 64], [7040, 7946, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "both", "rep": 1, "us": 8127, "samples": [[3670, 7523, 64], [6658, 7710, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 64, "path": "both", "rep": 2, "us": 10038, "samples": [[4933, 9311, 64], [8557, 9557, 64]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "legacy", "rep": 0, "us": 15550, "samples": [[13946, 15153, 256]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "legacy", "rep": 1, "us": 13585, "samples": [[12385, 13239, 256]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "legacy", "rep": 2, "us": 14216, "samples": [[12971, 13940, 256]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "rest", "rep": 0, "us": 18784, "samples": [[16953, 18470, 256]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "rest", "rep": 1, "us": 20548, "samples": [[19116, 20269, 256]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "rest", "rep": 2, "us": 20363, "samples": [[18339, 19850, 256]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "zmq", "rep": 0, "us": 22081, "samples": [[20235, 21663, 256]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "zmq", "rep": 1, "us": 18588, "samples": [[16912, 18215, 256]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "zmq", "rep": 2, "us": 19927, "samples": [[17781, 19536, 256]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "both", "rep": 0, "us": 30781, "samples": [[15018, 29251, 256], [27412, 29210, 256]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "both", "rep": 1, "us": 33366, "samples": [[18315, 32206, 256], [30586, 32007, 256]]}
+{"mode": 1, "n": 1, "fault": "base", "size": 256, "path": "both", "rep": 2, "us": 35869, "samples": [[15556, 33787, 256], [33017, 34601, 256]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "legacy", "rep": 0, "us": 2213, "samples": [[1027, 2057, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "legacy", "rep": 1, "us": 2154, "samples": [[1266, 2002, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "legacy", "rep": 2, "us": 1784, "samples": [[973, 1650, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "rest", "rep": 0, "us": 1980, "samples": [[1226, 1850, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "rest", "rep": 1, "us": 2341, "samples": [[1201, 2179, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "rest", "rep": 2, "us": 2473, "samples": [[1570, 2316, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "zmq", "rep": 0, "us": 2141, "samples": [[1305, 1990, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "zmq", "rep": 1, "us": 2210, "samples": [[1342, 2072, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "zmq", "rep": 2, "us": 2791, "samples": [[1729, 2643, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "both", "rep": 0, "us": 2555, "samples": [[1560, 2390, 1], [1167, 2014, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "both", "rep": 1, "us": 3144, "samples": [[2136, 2809, 1], [1686, 2797, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 1, "path": "both", "rep": 2, "us": 3681, "samples": [[1476, 2768, 1], [2108, 3171, 1]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "legacy", "rep": 0, "us": 8210, "samples": [[6936, 7973, 64]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "legacy", "rep": 1, "us": 6508, "samples": [[5310, 6142, 64]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "legacy", "rep": 2, "us": 4359, "samples": [[3652, 4229, 64]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "rest", "rep": 0, "us": 5754, "samples": [[4830, 5615, 64]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "rest", "rep": 1, "us": 4342, "samples": [[3415, 4153, 63]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "rest", "rep": 2, "us": 4654, "samples": [[3961, 4522, 63]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "zmq", "rep": 0, "us": 5775, "samples": [[4604, 5615, 64]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "zmq", "rep": 1, "us": 4827, "samples": [[3871, 4661, 63]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "zmq", "rep": 2, "us": 4882, "samples": [[4059, 4714, 64]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "both", "rep": 0, "us": 8254, "samples": [[4293, 7705, 63], [7080, 7845, 63]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "both", "rep": 1, "us": 8186, "samples": [[3907, 7618, 64], [6929, 7740, 63]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 64, "path": "both", "rep": 2, "us": 8279, "samples": [[4175, 7630, 63], [6984, 7764, 64]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "legacy", "rep": 0, "us": 15004, "samples": [[13477, 14667, 256]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "legacy", "rep": 1, "us": 20831, "samples": [[19483, 20537, 256]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "legacy", "rep": 2, "us": 22648, "samples": [[20749, 22302, 256]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "rest", "rep": 0, "us": 22212, "samples": [[20306, 21805, 253]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "rest", "rep": 1, "us": 22527, "samples": [[20879, 22117, 254]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "rest", "rep": 2, "us": 19004, "samples": [[17798, 18677, 253]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "zmq", "rep": 0, "us": 15500, "samples": [[14204, 15236, 253]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "zmq", "rep": 1, "us": 14937, "samples": [[13458, 14662, 254]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "zmq", "rep": 2, "us": 20715, "samples": [[16413, 20376, 253]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "both", "rep": 0, "us": 268278, "samples": [[239011, 266912, 254], [257367, 266917, 253]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "both", "rep": 1, "us": 31856, "samples": [[15447, 30197, 254], [28649, 30459, 253]]}
+{"mode": 1, "n": 1, "fault": "repeat", "size": 256, "path": "both", "rep": 2, "us": 35498, "samples": [[18312, 34030, 254], [32840, 34653, 253]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "legacy", "rep": 0, "us": 1876, "samples": [[1130, 1748, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "legacy", "rep": 1, "us": 1272, "samples": [[808, 1196, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "legacy", "rep": 2, "us": 971, "samples": [[521, 893, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "rest", "rep": 0, "us": 1442, "samples": [[1010, 1363, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "rest", "rep": 1, "us": 963, "samples": [[606, 907, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "rest", "rep": 2, "us": 1014, "samples": [[615, 950, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "zmq", "rep": 0, "us": 2316, "samples": [[1444, 2229, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "zmq", "rep": 1, "us": 2455, "samples": [[1558, 2340, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "zmq", "rep": 2, "us": 2043, "samples": [[1277, 1902, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "both", "rep": 0, "us": 2434, "samples": [[1524, 2254, 1], [1148, 2154, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "both", "rep": 1, "us": 1512, "samples": [[876, 1433, 1], [521, 1164, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 1, "path": "both", "rep": 2, "us": 1768, "samples": [[716, 1273, 1], [882, 1584, 1]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "legacy", "rep": 0, "us": 4042, "samples": [[3352, 3895, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "legacy", "rep": 1, "us": 5256, "samples": [[4713, 5145, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "legacy", "rep": 2, "us": 4078, "samples": [[3375, 3953, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "rest", "rep": 0, "us": 7321, "samples": [[6311, 7194, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "rest", "rep": 1, "us": 6641, "samples": [[5759, 6477, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "rest", "rep": 2, "us": 4057, "samples": [[3418, 3894, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "zmq", "rep": 0, "us": 6964, "samples": [[5855, 6763, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "zmq", "rep": 1, "us": 6890, "samples": [[5574, 6717, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "zmq", "rep": 2, "us": 7958, "samples": [[6478, 7793, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "both", "rep": 0, "us": 12585, "samples": [[6006, 11411, 64], [10616, 11981, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "both", "rep": 1, "us": 10241, "samples": [[6332, 9492, 64], [8830, 9601, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 64, "path": "both", "rep": 2, "us": 9577, "samples": [[3988, 9038, 64], [8360, 9136, 64]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "legacy", "rep": 0, "us": 21373, "samples": [[19821, 21079, 256]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "legacy", "rep": 1, "us": 19378, "samples": [[18030, 19056, 256]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "legacy", "rep": 2, "us": 19755, "samples": [[18284, 19496, 256]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "rest", "rep": 0, "us": 19215, "samples": [[17721, 18823, 256]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "rest", "rep": 1, "us": 21655, "samples": [[20075, 21323, 256]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "rest", "rep": 2, "us": 21799, "samples": [[20342, 21471, 256]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "zmq", "rep": 0, "us": 18165, "samples": [[16392, 17816, 256]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "zmq", "rep": 1, "us": 17568, "samples": [[15976, 17230, 256]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "zmq", "rep": 2, "us": 17533, "samples": [[16028, 17189, 256]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "both", "rep": 0, "us": 30774, "samples": [[15597, 29452, 256], [27760, 29419, 256]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "both", "rep": 1, "us": 34156, "samples": [[17467, 32968, 256], [31447, 32875, 256]]}
+{"mode": 1, "n": 1, "fault": "slow", "size": 256, "path": "both", "rep": 2, "us": 28868, "samples": [[14190, 27731, 256], [26408, 27676, 256]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 0, "us": 2753, "samples": [[2018, 2660, 1]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 1, "us": 2577, "samples": [[1964, 2485, 1]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 2, "us": 2374, "samples": [[1766, 2289, 1]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 1, "path": "both", "rep": 0, "us": 2423, "samples": [[1733, 2346, 1], [1317, 1991, 1]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 1, "path": "both", "rep": 1, "us": 3098, "samples": [[2503, 2987, 1], [1256, 1998, 1]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 1, "path": "both", "rep": 2, "us": 2564, "samples": [[2014, 2441, 1], [1092, 1662, 1]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 0, "us": 6112, "samples": [[4925, 5957, 64]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 1, "us": 5943, "samples": [[5044, 5784, 64]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 2, "us": 6511, "samples": [[4860, 6335, 64]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 64, "path": "both", "rep": 0, "us": 10847, "samples": [[9314, 10673, 64], [8787, 10013, 64]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 64, "path": "both", "rep": 1, "us": 9491, "samples": [[8288, 9185, 64], [8052, 8915, 64]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 64, "path": "both", "rep": 2, "us": 12126, "samples": [[10646, 11742, 64], [9987, 11544, 64]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 0, "us": 25007, "samples": [[23468, 24724, 256]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 1, "us": 19254, "samples": [[17701, 18992, 256]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 2, "us": 20318, "samples": [[18788, 20041, 256]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 256, "path": "both", "rep": 0, "us": 31554, "samples": [[29799, 31235, 256], [28625, 29843, 256]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 256, "path": "both", "rep": 1, "us": 277357, "samples": [[273949, 277034, 256], [271770, 273831, 256]]}
+{"mode": 1, "n": 1, "fault": "reconnect", "size": 256, "path": "both", "rep": 2, "us": 38530, "samples": [[36308, 38144, 256], [35607, 36713, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "legacy", "rep": 0, "us": 1983, "samples": [[1158, 1824, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "legacy", "rep": 1, "us": 1823, "samples": [[1094, 1691, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "legacy", "rep": 2, "us": 1556, "samples": [[897, 1433, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "rest", "rep": 0, "us": 1821, "samples": [[1047, 1646, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "rest", "rep": 1, "us": 1798, "samples": [[1215, 1665, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "rest", "rep": 2, "us": 1037, "samples": [[622, 961, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "zmq", "rep": 0, "us": 1436, "samples": [[923, 1356, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "zmq", "rep": 1, "us": 1273, "samples": [[781, 1189, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "zmq", "rep": 2, "us": 1701, "samples": [[975, 1579, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "both", "rep": 0, "us": 2441, "samples": [[1501, 2331, 1], [1086, 2115, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "both", "rep": 1, "us": 2754, "samples": [[1191, 2095, 1], [1546, 2418, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 1, "path": "both", "rep": 2, "us": 2503, "samples": [[1596, 2332, 1], [1080, 1797, 1]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "legacy", "rep": 0, "us": 4755, "samples": [[4080, 4597, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "legacy", "rep": 1, "us": 4634, "samples": [[3653, 4506, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "legacy", "rep": 2, "us": 6376, "samples": [[5434, 6192, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "rest", "rep": 0, "us": 4868, "samples": [[4113, 4708, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "rest", "rep": 1, "us": 4092, "samples": [[3097, 3953, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "rest", "rep": 2, "us": 6533, "samples": [[5577, 6360, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "zmq", "rep": 0, "us": 4386, "samples": [[3600, 4216, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "zmq", "rep": 1, "us": 4296, "samples": [[3151, 4155, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "zmq", "rep": 2, "us": 6357, "samples": [[5202, 6141, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "both", "rep": 0, "us": 8613, "samples": [[4240, 8084, 64], [7463, 8163, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "both", "rep": 1, "us": 8681, "samples": [[4329, 8029, 64], [7318, 8163, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 64, "path": "both", "rep": 2, "us": 8564, "samples": [[5303, 8184, 64], [7487, 8049, 64]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "legacy", "rep": 0, "us": 18019, "samples": [[16285, 17677, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "legacy", "rep": 1, "us": 16763, "samples": [[15449, 16425, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "legacy", "rep": 2, "us": 21698, "samples": [[19866, 21374, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "rest", "rep": 0, "us": 22312, "samples": [[20424, 21876, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "rest", "rep": 1, "us": 22005, "samples": [[20397, 21604, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "rest", "rep": 2, "us": 16484, "samples": [[14926, 16145, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "zmq", "rep": 0, "us": 15695, "samples": [[14284, 15431, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "zmq", "rep": 1, "us": 13073, "samples": [[11598, 12741, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "zmq", "rep": 2, "us": 15814, "samples": [[14384, 15528, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "both", "rep": 0, "us": 28893, "samples": [[14576, 27830, 256], [26485, 27909, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "both", "rep": 1, "us": 27206, "samples": [[11726, 26002, 256], [24717, 26311, 256]]}
+{"mode": 1, "n": 10, "fault": "base", "size": 256, "path": "both", "rep": 2, "us": 39958, "samples": [[20197, 38232, 256], [36516, 38670, 256]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "legacy", "rep": 0, "us": 2368, "samples": [[1482, 2204, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "legacy", "rep": 1, "us": 1807, "samples": [[1024, 1658, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "legacy", "rep": 2, "us": 1560, "samples": [[815, 1433, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "rest", "rep": 0, "us": 1822, "samples": [[1081, 1686, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "rest", "rep": 1, "us": 1967, "samples": [[1208, 1825, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "rest", "rep": 2, "us": 2252, "samples": [[1471, 2113, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "zmq", "rep": 0, "us": 2282, "samples": [[1435, 2140, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "zmq", "rep": 1, "us": 2355, "samples": [[1458, 2205, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "zmq", "rep": 2, "us": 2259, "samples": [[1188, 2093, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "both", "rep": 0, "us": 2667, "samples": [[1618, 2509, 1], [1205, 1972, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "both", "rep": 1, "us": 3015, "samples": [[1503, 2427, 1], [1866, 2687, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 1, "path": "both", "rep": 2, "us": 2896, "samples": [[1434, 2594, 1], [1717, 2548, 1]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "legacy", "rep": 0, "us": 5254, "samples": [[4399, 5076, 64]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "legacy", "rep": 1, "us": 5215, "samples": [[4281, 5068, 64]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "legacy", "rep": 2, "us": 4060, "samples": [[3149, 3920, 64]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "rest", "rep": 0, "us": 4852, "samples": [[4031, 4697, 63]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "rest", "rep": 1, "us": 5298, "samples": [[4338, 5144, 64]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "rest", "rep": 2, "us": 5008, "samples": [[4068, 4853, 63]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "zmq", "rep": 0, "us": 6511, "samples": [[5234, 6323, 63]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "zmq", "rep": 1, "us": 6750, "samples": [[5539, 6567, 64]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "zmq", "rep": 2, "us": 6611, "samples": [[5328, 6408, 63]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "both", "rep": 0, "us": 8422, "samples": [[3544, 7782, 63], [7109, 7955, 64]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "both", "rep": 1, "us": 12557, "samples": [[5962, 11359, 63], [11124, 12024, 63]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 64, "path": "both", "rep": 2, "us": 13160, "samples": [[6569, 12250, 64], [11393, 12453, 63]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "legacy", "rep": 0, "us": 18873, "samples": [[17580, 18518, 256]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "legacy", "rep": 1, "us": 21342, "samples": [[19436, 21015, 256]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "legacy", "rep": 2, "us": 19037, "samples": [[17710, 18681, 256]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "rest", "rep": 0, "us": 17778, "samples": [[16503, 17506, 254]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "rest", "rep": 1, "us": 22207, "samples": [[20365, 21864, 253]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "rest", "rep": 2, "us": 20256, "samples": [[18637, 19867, 253]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "zmq", "rep": 0, "us": 17344, "samples": [[15498, 16951, 254]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "zmq", "rep": 1, "us": 21802, "samples": [[19516, 21356, 253]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "zmq", "rep": 2, "us": 19752, "samples": [[17906, 19394, 254]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "both", "rep": 0, "us": 35233, "samples": [[16466, 34383, 253], [33192, 34288, 254]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "both", "rep": 1, "us": 32348, "samples": [[12754, 30903, 253], [29434, 31450, 254]]}
+{"mode": 1, "n": 10, "fault": "repeat", "size": 256, "path": "both", "rep": 2, "us": 31541, "samples": [[16054, 30235, 253], [28658, 30077, 253]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "legacy", "rep": 0, "us": 1895, "samples": [[1060, 1765, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "legacy", "rep": 1, "us": 1708, "samples": [[1040, 1621, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "legacy", "rep": 2, "us": 1001, "samples": [[579, 936, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "rest", "rep": 0, "us": 1355, "samples": [[854, 1271, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "rest", "rep": 1, "us": 1096, "samples": [[648, 1021, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "rest", "rep": 2, "us": 1412, "samples": [[829, 1338, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "zmq", "rep": 0, "us": 2131, "samples": [[1355, 2020, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "zmq", "rep": 1, "us": 1775, "samples": [[1112, 1678, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "zmq", "rep": 2, "us": 1323, "samples": [[804, 1233, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "both", "rep": 0, "us": 1802, "samples": [[985, 1722, 1], [734, 1448, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "both", "rep": 1, "us": 1469, "samples": [[661, 1078, 1], [824, 1300, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 1, "path": "both", "rep": 2, "us": 1682, "samples": [[869, 1385, 1], [1093, 1518, 1]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "legacy", "rep": 0, "us": 3637, "samples": [[3054, 3530, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "legacy", "rep": 1, "us": 6222, "samples": [[5331, 6078, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "legacy", "rep": 2, "us": 6737, "samples": [[5701, 6547, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "rest", "rep": 0, "us": 6816, "samples": [[5833, 6635, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "rest", "rep": 1, "us": 6760, "samples": [[5897, 6598, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "rest", "rep": 2, "us": 6736, "samples": [[5840, 6575, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "zmq", "rep": 0, "us": 6185, "samples": [[5138, 6031, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "zmq", "rep": 1, "us": 7119, "samples": [[6027, 6938, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "zmq", "rep": 2, "us": 6589, "samples": [[5613, 6421, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "both", "rep": 0, "us": 11675, "samples": [[5572, 10942, 64], [10200, 11143, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "both", "rep": 1, "us": 12116, "samples": [[5705, 11162, 64], [10385, 11297, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 64, "path": "both", "rep": 2, "us": 12062, "samples": [[5633, 11300, 64], [10440, 11463, 64]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "legacy", "rep": 0, "us": 19645, "samples": [[18101, 19353, 256]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "legacy", "rep": 1, "us": 12343, "samples": [[11192, 12108, 256]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "legacy", "rep": 2, "us": 14197, "samples": [[13040, 13975, 256]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "rest", "rep": 0, "us": 15252, "samples": [[14264, 15012, 256]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "rest", "rep": 1, "us": 14965, "samples": [[13631, 14647, 256]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "rest", "rep": 2, "us": 9000, "samples": [[8397, 8862, 256]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "zmq", "rep": 0, "us": 16895, "samples": [[15301, 16695, 256]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "zmq", "rep": 1, "us": 21937, "samples": [[20045, 21557, 256]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "zmq", "rep": 2, "us": 21625, "samples": [[20021, 21304, 256]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "both", "rep": 0, "us": 26172, "samples": [[12682, 25154, 256], [23976, 25272, 256]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "both", "rep": 1, "us": 32562, "samples": [[14948, 31195, 256], [29427, 31401, 256]]}
+{"mode": 1, "n": 10, "fault": "slow", "size": 256, "path": "both", "rep": 2, "us": 41050, "samples": [[20028, 39358, 256], [37522, 39782, 256]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 0, "us": 3422, "samples": [[2492, 3276, 1]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 1, "us": 3079, "samples": [[2160, 2937, 1]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 2, "us": 3501, "samples": [[2604, 3360, 1]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 1, "path": "both", "rep": 0, "us": 3076, "samples": [[2338, 2939, 1], [1073, 1855, 1]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 1, "path": "both", "rep": 1, "us": 3189, "samples": [[2315, 3074, 1], [1453, 2436, 1]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 1, "path": "both", "rep": 2, "us": 3226, "samples": [[2471, 3075, 1], [1643, 2200, 1]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 0, "us": 8792, "samples": [[7377, 8549, 64]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 1, "us": 8394, "samples": [[6992, 8132, 64]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 2, "us": 8995, "samples": [[7496, 8740, 64]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 64, "path": "both", "rep": 0, "us": 13314, "samples": [[11554, 12787, 64], [10900, 12737, 64]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 64, "path": "both", "rep": 1, "us": 12511, "samples": [[11357, 12304, 64], [10638, 11700, 64]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 64, "path": "both", "rep": 2, "us": 9702, "samples": [[8732, 9313, 64], [8136, 9104, 64]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 0, "us": 18099, "samples": [[16818, 17831, 256]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 1, "us": 16458, "samples": [[15234, 16167, 256]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 2, "us": 17529, "samples": [[15957, 17204, 256]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 256, "path": "both", "rep": 0, "us": 35660, "samples": [[33718, 35272, 256], [32588, 34146, 256]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 256, "path": "both", "rep": 1, "us": 33789, "samples": [[32193, 33455, 256], [31020, 32073, 256]]}
+{"mode": 1, "n": 10, "fault": "reconnect", "size": 256, "path": "both", "rep": 2, "us": 33349, "samples": [[30821, 32464, 256], [29850, 32330, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "legacy", "rep": 0, "us": 1707, "samples": [[1054, 1583, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "legacy", "rep": 1, "us": 1705, "samples": [[858, 1595, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "legacy", "rep": 2, "us": 1816, "samples": [[1075, 1717, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "rest", "rep": 0, "us": 2415, "samples": [[1660, 2299, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "rest", "rep": 1, "us": 1831, "samples": [[1133, 1727, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "rest", "rep": 2, "us": 1846, "samples": [[1119, 1762, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "zmq", "rep": 0, "us": 2044, "samples": [[1288, 1949, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "zmq", "rep": 1, "us": 2119, "samples": [[1306, 2016, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "zmq", "rep": 2, "us": 1975, "samples": [[1134, 1818, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "both", "rep": 0, "us": 2988, "samples": [[1471, 2436, 1], [1951, 2574, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "both", "rep": 1, "us": 2743, "samples": [[1196, 2392, 1], [1640, 2466, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 1, "path": "both", "rep": 2, "us": 2635, "samples": [[1915, 2522, 1], [1250, 2068, 1]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "legacy", "rep": 0, "us": 5338, "samples": [[4193, 5186, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "legacy", "rep": 1, "us": 5037, "samples": [[4134, 4876, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "legacy", "rep": 2, "us": 4369, "samples": [[3581, 4226, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "rest", "rep": 0, "us": 5029, "samples": [[4169, 4859, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "rest", "rep": 1, "us": 5244, "samples": [[4482, 5104, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "rest", "rep": 2, "us": 5407, "samples": [[4490, 5239, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "zmq", "rep": 0, "us": 5720, "samples": [[4682, 5547, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "zmq", "rep": 1, "us": 5595, "samples": [[4639, 5437, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "zmq", "rep": 2, "us": 5275, "samples": [[4345, 5110, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "both", "rep": 0, "us": 9705, "samples": [[4496, 9004, 64], [8482, 9268, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "both", "rep": 1, "us": 14071, "samples": [[6108, 12242, 64], [11265, 12703, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 64, "path": "both", "rep": 2, "us": 13151, "samples": [[5912, 10344, 64], [8926, 10408, 64]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "legacy", "rep": 0, "us": 16758, "samples": [[15441, 16447, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "legacy", "rep": 1, "us": 15632, "samples": [[14161, 15353, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "legacy", "rep": 2, "us": 18096, "samples": [[16461, 17769, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "rest", "rep": 0, "us": 22573, "samples": [[20541, 22204, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "rest", "rep": 1, "us": 22713, "samples": [[20927, 22305, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "rest", "rep": 2, "us": 18660, "samples": [[16777, 18270, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "zmq", "rep": 0, "us": 18491, "samples": [[16580, 18100, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "zmq", "rep": 1, "us": 17222, "samples": [[15572, 16910, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "zmq", "rep": 2, "us": 22553, "samples": [[20826, 22215, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "both", "rep": 0, "us": 32637, "samples": [[15595, 30912, 256], [29075, 31201, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "both", "rep": 1, "us": 31882, "samples": [[16727, 30511, 256], [28669, 30577, 256]]}
+{"mode": 1, "n": 100, "fault": "base", "size": 256, "path": "both", "rep": 2, "us": 30174, "samples": [[14969, 28707, 256], [27275, 29113, 256]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "legacy", "rep": 0, "us": 1972, "samples": [[1193, 1819, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "legacy", "rep": 1, "us": 1524, "samples": [[885, 1410, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "legacy", "rep": 2, "us": 1305, "samples": [[715, 1206, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "rest", "rep": 0, "us": 1339, "samples": [[899, 1256, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "rest", "rep": 1, "us": 1037, "samples": [[642, 955, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "rest", "rep": 2, "us": 1014, "samples": [[631, 953, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "zmq", "rep": 0, "us": 2018, "samples": [[1423, 1927, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "zmq", "rep": 1, "us": 1331, "samples": [[840, 1247, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "zmq", "rep": 2, "us": 1231, "samples": [[714, 1141, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "both", "rep": 0, "us": 1574, "samples": [[698, 1197, 1], [919, 1362, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "both", "rep": 1, "us": 1520, "samples": [[939, 1411, 1], [606, 990, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 1, "path": "both", "rep": 2, "us": 1997, "samples": [[1311, 1894, 1], [1039, 1647, 1]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "legacy", "rep": 0, "us": 5188, "samples": [[4268, 5010, 64]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "legacy", "rep": 1, "us": 4834, "samples": [[4109, 4694, 64]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "legacy", "rep": 2, "us": 4937, "samples": [[4269, 4819, 64]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "rest", "rep": 0, "us": 4136, "samples": [[3527, 4024, 64]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "rest", "rep": 1, "us": 3891, "samples": [[3237, 3782, 63]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "rest", "rep": 2, "us": 5395, "samples": [[4461, 5257, 63]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "zmq", "rep": 0, "us": 5599, "samples": [[4618, 5411, 64]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "zmq", "rep": 1, "us": 5811, "samples": [[4741, 5620, 63]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "zmq", "rep": 2, "us": 5082, "samples": [[4116, 4893, 63]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "both", "rep": 0, "us": 9149, "samples": [[4173, 8303, 64], [7512, 8579, 63]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "both", "rep": 1, "us": 10940, "samples": [[5184, 10013, 64], [9396, 10370, 63]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 64, "path": "both", "rep": 2, "us": 9348, "samples": [[5150, 8568, 63], [7868, 8795, 64]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "legacy", "rep": 0, "us": 20723, "samples": [[18993, 20381, 256]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "legacy", "rep": 1, "us": 20612, "samples": [[18969, 20246, 256]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "legacy", "rep": 2, "us": 17822, "samples": [[16044, 17462, 256]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "rest", "rep": 0, "us": 18140, "samples": [[16514, 17770, 253]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "rest", "rep": 1, "us": 19351, "samples": [[17632, 18993, 254]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "rest", "rep": 2, "us": 17302, "samples": [[15601, 16902, 253]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "zmq", "rep": 0, "us": 17241, "samples": [[15371, 16842, 253]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "zmq", "rep": 1, "us": 21310, "samples": [[19825, 20960, 254]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "zmq", "rep": 2, "us": 18353, "samples": [[16789, 18100, 253]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "both", "rep": 0, "us": 33595, "samples": [[18924, 32615, 254], [31531, 32753, 253]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "both", "rep": 1, "us": 39360, "samples": [[19003, 37814, 254], [36446, 38385, 253]]}
+{"mode": 1, "n": 100, "fault": "repeat", "size": 256, "path": "both", "rep": 2, "us": 39626, "samples": [[19422, 38034, 253], [36388, 38291, 254]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "legacy", "rep": 0, "us": 1926, "samples": [[1113, 1787, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "legacy", "rep": 1, "us": 1757, "samples": [[1030, 1632, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "legacy", "rep": 2, "us": 1527, "samples": [[830, 1418, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "rest", "rep": 0, "us": 1742, "samples": [[1072, 1634, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "rest", "rep": 1, "us": 1576, "samples": [[1040, 1486, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "rest", "rep": 2, "us": 1481, "samples": [[943, 1414, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "zmq", "rep": 0, "us": 2311, "samples": [[1445, 2203, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "zmq", "rep": 1, "us": 2241, "samples": [[1293, 2103, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "zmq", "rep": 2, "us": 1949, "samples": [[1195, 1840, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "both", "rep": 0, "us": 2416, "samples": [[1232, 1970, 1], [1516, 2147, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "both", "rep": 1, "us": 2278, "samples": [[1472, 2173, 1], [986, 1585, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 1, "path": "both", "rep": 2, "us": 2601, "samples": [[1300, 2037, 1], [1573, 2289, 1]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "legacy", "rep": 0, "us": 7712, "samples": [[6629, 7542, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "legacy", "rep": 1, "us": 7011, "samples": [[5885, 6835, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "legacy", "rep": 2, "us": 6909, "samples": [[5848, 6726, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "rest", "rep": 0, "us": 6209, "samples": [[5254, 6046, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "rest", "rep": 1, "us": 4165, "samples": [[3481, 4049, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "rest", "rep": 2, "us": 4433, "samples": [[3832, 4332, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "zmq", "rep": 0, "us": 4433, "samples": [[3584, 4313, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "zmq", "rep": 1, "us": 4688, "samples": [[4010, 4545, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "zmq", "rep": 2, "us": 4501, "samples": [[3574, 4351, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "both", "rep": 0, "us": 7344, "samples": [[3350, 6595, 64], [5943, 6986, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "both", "rep": 1, "us": 13415, "samples": [[5960, 12017, 64], [10831, 12763, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 64, "path": "both", "rep": 2, "us": 15738, "samples": [[7335, 14020, 64], [13100, 14775, 64]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "legacy", "rep": 0, "us": 17488, "samples": [[15890, 17135, 256]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "legacy", "rep": 1, "us": 19604, "samples": [[17879, 19254, 256]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "legacy", "rep": 2, "us": 19391, "samples": [[17701, 19060, 256]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "rest", "rep": 0, "us": 21169, "samples": [[19362, 20820, 256]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "rest", "rep": 1, "us": 21347, "samples": [[19570, 21015, 256]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "rest", "rep": 2, "us": 21819, "samples": [[20123, 21470, 256]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "zmq", "rep": 0, "us": 21737, "samples": [[19805, 21347, 256]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "zmq", "rep": 1, "us": 22924, "samples": [[20893, 22499, 256]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "zmq", "rep": 2, "us": 20889, "samples": [[18601, 20504, 256]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "both", "rep": 0, "us": 37563, "samples": [[18804, 36147, 256], [34460, 36052, 256]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "both", "rep": 1, "us": 56649, "samples": [[29604, 54924, 256], [52152, 54487, 256]]}
+{"mode": 1, "n": 100, "fault": "slow", "size": 256, "path": "both", "rep": 2, "us": 45358, "samples": [[42483, 44941, 256], [22072, 41819, 256]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 0, "us": 3869, "samples": [[2836, 3742, 1]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 1, "us": 3451, "samples": [[2309, 3327, 1]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 1, "path": "zmq", "rep": 2, "us": 3479, "samples": [[2610, 3365, 1]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 1, "path": "both", "rep": 0, "us": 2753, "samples": [[2226, 2649, 1], [818, 1749, 1]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 1, "path": "both", "rep": 1, "us": 2559, "samples": [[1719, 2465, 1], [1108, 1831, 1]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 1, "path": "both", "rep": 2, "us": 3864, "samples": [[3108, 3735, 1], [1322, 2675, 1]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 0, "us": 8467, "samples": [[7338, 8211, 64]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 1, "us": 6883, "samples": [[5416, 6667, 64]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 64, "path": "zmq", "rep": 2, "us": 7926, "samples": [[6446, 7739, 64]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 64, "path": "both", "rep": 0, "us": 14350, "samples": [[12620, 13738, 64], [11785, 13694, 64]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 64, "path": "both", "rep": 1, "us": 11343, "samples": [[9542, 11149, 64], [8759, 10472, 64]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 64, "path": "both", "rep": 2, "us": 12878, "samples": [[11043, 12375, 64], [10887, 12280, 64]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 0, "us": 19744, "samples": [[18020, 19362, 256]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 1, "us": 21348, "samples": [[19988, 21010, 256]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 256, "path": "zmq", "rep": 2, "us": 19551, "samples": [[17854, 19149, 256]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 256, "path": "both", "rep": 0, "us": 40850, "samples": [[38523, 40477, 256], [37281, 38966, 256]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 256, "path": "both", "rep": 1, "us": 40451, "samples": [[37961, 40055, 256], [36785, 38544, 256]]}
+{"mode": 1, "n": 100, "fault": "reconnect", "size": 256, "path": "both", "rep": 2, "us": 40526, "samples": [[38271, 40173, 256], [37075, 38898, 256]]}
+{"mode": 1, "metrics": {"mdse_managed_memory_bytes": 197559594, "mdse_events_pending": 0, "mdse_events_pending_bytes": 0, "mdse_events_peak_pending": 72612, "mdse_events_peak_bytes": 42092219, "mdse_events_retries_total": 10, "mdse_events_errors_total": 0, "mdse_events_sent_bytes_total": 120456095, "mdse_events_rejected_batches_total": 0, "mdse_events_accepted_total{event=\"trade.accepted\"}": 51987, "mdse_events_sent_total{event=\"trade.accepted\"}": 51987, "mdse_events_accepted_total{event=\"candle.received\"}": 0, "mdse_events_sent_total{event=\"candle.received\"}": 0, "mdse_events_accepted_total{event=\"candle.aggregated\"}": 155961, "mdse_events_sent_total{event=\"candle.aggregated\"}": 155961}, "startup": 0.14515770800062455, "stats": {"accepted": "43320", "conflicts": "0", "duplicates": "5893", "limits": {"bind": "tcp://127.0.0.1:61292", "enabled": true, "max_batch_rows": 256, "max_frame_bytes": 1048576, "max_queue_batches": 32, "max_queue_bytes": 33554432, "receive_hwm": 32, "send_hwm": 32, "trusted_network": false}, "partial": "0", "processing_us": "6921676", "rejected": "0", "retention_enabled": false, "retention_ns": "2592000000000000"}, "events": 207948, "expected": 51987}
+{"mode": 1, "usage": {"user": 5.325272, "system": 11.700206, "rss": 114769920}, "restart": 2.8465905409975676, "bytes": 3742534}

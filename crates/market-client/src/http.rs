@@ -203,6 +203,20 @@ impl Client {
     fn body<T: Serialize>(&self, value: &T) -> Result<Vec<u8>, ClientError> {
         bounded_json(value, self.max_request).map_err(|_| ClientError::Limit)
     }
+    pub async fn ingest_trades(&self, batch: &IngestBatch) -> Result<IngestAck, ClientError> {
+        let ack: IngestAck = self
+            .execute(
+                reqwest::Method::POST,
+                &["api", "v1", "ingest", "trades"],
+                &[],
+                Some(self.body(batch)?),
+            )
+            .await?;
+        if !ack.matches(&batch.batch_id, batch.trades.len()) {
+            return Err(ClientError::Protocol);
+        }
+        Ok(ack)
+    }
     pub async fn register_instrument(
         &self,
         command: &RegisterInstrument,
@@ -521,6 +535,15 @@ impl Client {
                 .await?,
         )
         .map_err(|_| ClientError::Protocol)
+    }
+    pub async fn ingest_stats(&self) -> Result<serde_json::Value, ClientError> {
+        self.execute(
+            reqwest::Method::GET,
+            &["api", "v1", "storage", "ingest", "stats"],
+            &[],
+            None,
+        )
+        .await
     }
     pub async fn openapi(&self) -> Result<serde_json::Value, ClientError> {
         self.execute(reqwest::Method::GET, &["openapi.json"], &[], None)

@@ -7,6 +7,9 @@ services:
     user: "10001:10001"
     environment:
       MARKET__EVENTS__ZEROMQ__BIND: "tcp://0.0.0.0:5556"
+      MARKET__INGEST__ENABLED: "true"
+      MARKET__INGEST__TRUSTED_NETWORK: "true"
+      MARKET__INGEST__BIND: tcp://0.0.0.0:5557
       MARKET_CONFIG_PATH: /etc/mdse/production.toml
       MARKET_API_TOKEN: ${MARKET_API_TOKEN:?Set MARKET_API_TOKEN before starting Compose}
     ports:
@@ -45,8 +48,10 @@ services:
         max-size: "10m"
         max-file: "3"
   market-event-console:
-    image: ${MDSE_IMAGE:-mdse:local}
-    entrypoint: ["/usr/local/bin/market-event-console"]
+    image: ${MDSE_CONSOLE_IMAGE:-market-event-console:local}
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/market-event-console/Dockerfile
     user: "10001:10001"
     environment:
       MARKET__EVENTS__ZEROMQ__CONNECT: "tcp://market-data-server:5556"
@@ -63,5 +68,69 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+  metadata:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: kraken
+      POSTGRES_USER: mdse_sync
+      POSTGRES_PASSWORD: ${SYNC_PASSWORD:?Set a URL-safe metadata password}
+      LIVE_PASSWORD: ${LIVE_PASSWORD:?Set a URL-safe reader password}
+    volumes:
+      - kraken-metadata:/var/lib/postgresql/data
+      - ../migrations/metadata/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ../migrations/metadata:/docker-entrypoint-initdb.d/sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mdse_sync", "-d", "kraken"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    restart: unless-stopped
+  market-kraken-sync:
+    image: ${MDSE_SYNC_IMAGE:-market-kraken-sync:local}
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/market-kraken-sync/Dockerfile
+    read_only: true
+    cap_drop: [ALL]
+    depends_on:
+      metadata:
+        condition: service_healthy
+      market-data-server:
+        condition: service_healthy
+    environment:
+      KRAKEN_SYNC_DATABASE_URL: postgresql://mdse_sync:${SYNC_PASSWORD}@metadata/kraken
+      MARKET_API_TOKEN: ${MARKET_API_TOKEN}
+      KRAKEN_MDSE_URL: http://market-data-server:8080
+      KRAKEN_SPOT_REST:
+      KRAKEN_DERIVATIVES_REST:
+      KRAKEN_CHARTS:
+      KRAKEN_SYNC_BIND: 0.0.0.0:8091
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8091/health/live"]
+      interval: 5s
+    restart: unless-stopped
+    stop_grace_period: 90s
+  market-kraken-live:
+    image: ${MDSE_LIVE_IMAGE:-market-kraken-live:local}
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/market-kraken-live/Dockerfile
+    read_only: true
+    cap_drop: [ALL]
+    depends_on:
+      market-kraken-sync:
+        condition: service_healthy
+    environment:
+      KRAKEN_LIVE_DATABASE_URL: postgresql://mdse_live:${LIVE_PASSWORD}@metadata/kraken
+      KRAKEN_CONNECT: tcp://market-data-server:5557
+      KRAKEN_SYNC_URL: http://market-kraken-sync:8091
+      KRAKEN_DERIVATIVES_WS:
+      KRAKEN_LIVE_BIND: 0.0.0.0:8092
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8092/health/live"]
+      interval: 5s
+    restart: unless-stopped
+    stop_grace_period: 90s
 volumes:
+  kraken-metadata:
   market-data:

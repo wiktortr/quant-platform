@@ -19,11 +19,15 @@
 !docs/openapi.json
 !infrastructure/
 !infrastructure/docker/
-!infrastructure/docker/market-data-server/
-!infrastructure/docker/market-data-server/Dockerfile
+!infrastructure/docker/*/
+!infrastructure/docker/*/Dockerfile
+!infrastructure/migrations/
+!infrastructure/migrations/metadata/
+!infrastructure/migrations/metadata/*.sql
 # Never send nested local credentials/build state from otherwise allowed crates.
 **/.env
 **/.env.*
 **/.git
 **/.idea
 **/target
+!configs/kraken.toml

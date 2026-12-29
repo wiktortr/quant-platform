@@ -50,6 +50,7 @@ pub enum BootstrapError {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    pub ingest: http::ingest::IngestConfig,
     pub events: Events,
     pub server: ServerConfig,
     pub storage: StorageConfig,
@@ -173,6 +174,9 @@ impl Config {
     }
 
     pub fn validate(&self, token_present: bool) -> Result<(), BootstrapError> {
+        if !self.ingest.valid() {
+            return Err(invalid("invalid ingest settings"));
+        }
         let e = &self.events.zeromq;
         if e.max_queue_messages == 0
             || e.max_queue_messages > 1000000

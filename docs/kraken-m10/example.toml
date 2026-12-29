@@ -1,0 +1,6 @@
+# Local adapter overrides for KRAKEN_CONFIG_PATH. See configs/kraken.toml.
+policy_seconds = 10
+lookback_seconds = 86400
+overlap_seconds = 300
+batch_rows = 256
+max_active = 100

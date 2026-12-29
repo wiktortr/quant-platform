@@ -292,7 +292,7 @@ examples, non-loopback token requirement, synchronized flush/seal, unchanged dai
 partitioning, retention selection, no token in debug configuration and environment
 path/port precedence. Production runtime behavior is unchanged.
 
-`python3 scripts/m8_smoke.py --image mdse:local` verifies an already built image
+`python3 scripts/m8_smoke.py --image mdse:local` uses the server image and a separately built market-event-console:local image
 with the real Compose file in a uniquely named disposable project. It checks
 non-root PID 1, health/authentication, read-only root/config, dropped capabilities,
 localhost publishing, i64/UTF-8 values, OpenAPI, manual flush, zero-exit SIGTERM and
@@ -381,10 +381,35 @@ cargo build --workspace --release --locked
 python3 scripts/m9_smoke.py
 python3 scripts/m9_pressure.py
 python3 -m unittest scripts.m8_smoke -v
-docker build --tag mdse:m9-local --file infrastructure/docker/market-data-server/Dockerfile .
+MARKET_API_TOKEN=build SYNC_PASSWORD=build LIVE_PASSWORD=build MDSE_IMAGE=mdse:m9-local docker compose -f infrastructure/compose/compose.yaml build market-data-server market-event-console
 python3 scripts/m8_smoke.py --image mdse:m9-local
 ```
 
 The Python checks need loopback sockets. The pressure test uses an eight-frame
 queue and delays startup of the consumer. The benchmark runner has a separate
 configuration and never uses an operator's data directory.
+
+## M10 acceptance
+
+After a release build, use Python 3.11+, pyzmq 27.3.0, websockets 17.4 and Docker.
+Run python3 scripts/m10_smoke.py with a disposable PostgreSQL 17 container.
+The test uses local WS and HTTP fixtures. It explicitly runs the PostgreSQL-only
+ranking_at_fixture_time test with temporary shadow tables at 2026-12-17 01:00 UTC.
+Run python3 scripts/m10_ingest.py for both transports, backpressure, event counts
+and recovery from a blocked partition. Run python3 scripts/m10_faults.py to
+exercise subscription refusal, 30 seconds without feed heartbeats, PostgreSQL
+and MDSE restarts, policy expiry and gap reporting after sync recovers.
+The Compose test (sh scripts/m10_compose.sh)
+uses the four locally built images from compose.yaml and creates disposable full and dev projects. It checks standalone migration, reader access, replacement and the binaries in each image.
+For measurements run scripts/m10_bench.py, scripts/m10_services_bench.py
+scripts/m10_close.py and scripts/m10_matrix.py individually with Python.
+Do not run the matrix alongside a build or disk-intensive test. Each mode
+uses a separate database and engine directory. To repeat an interrupted mode
+use --mode 0 or --mode 1. Concatenate only complete mode outputs. Validate
+the published JSON Lines with python3 scripts/m10_report.py. Compare the
+[acceptance matrix](kraken-m10/acceptance.md) to the
+[validation notes](milestones/m10.md) before declaring completion.
+
+## M11 proposal
+
+[CATALOG-01–20](catalog-m11/acceptance.md) supplement T01–T11 and K01–K16. Use isolated PostgreSQL and synthetic additional providers. The design has no execution results yet.

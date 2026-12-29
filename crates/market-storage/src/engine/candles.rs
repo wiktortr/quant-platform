@@ -366,6 +366,7 @@ impl Book {
 }
 #[derive(Default)]
 pub(super) struct Books {
+    pub(super) provider: HashMap<InstrumentId, ids::Ids>,
     pub(super) cfg: CandleConfig,
     all: HashMap<InstrumentId, Book>,
     sink: Option<Box<dyn EventSink>>,
@@ -771,6 +772,7 @@ impl Writer {
                     .insert(d.name(), d.window(now).ok_or(StorageError::Overflow)?.0);
             }
         }
+        self.books.provider.remove(&id);
         b.cfg = next_cfg.clone();
         b.ids = pending.ids;
         b.rows.extend(pending.rows);
@@ -1400,6 +1402,7 @@ impl Writer {
         Ok(())
     }
     pub(super) fn refresh_ids(&mut self, id: InstrumentId) -> Result<()> {
+        self.books.provider.remove(&id);
         if let Some(b) = self.books.all.get_mut(&id)
             && derived(&b.cfg.settings)
         {
@@ -1434,4 +1437,126 @@ impl Writer {
         }
         Ok(b.blocked)
     }
+}
+/// A provider write counts duplicates in the original input prefix.
+#[derive(Debug)]
+pub struct IngestResult {
+    pub processed: usize,
+    pub inserted: usize,
+    pub error: Option<StorageError>,
+}
+
+impl Writer {
+    pub(super) fn ingest(
+        &mut self,
+        metadata: InstrumentMetadata,
+        revision: u64,
+        rows: &[Trade],
+        elapsed: Duration,
+    ) -> Result<IngestResult> {
+        self.ensure_available()?;
+        let id = metadata.uuid;
+        if self.catalog.metadata(id)? != metadata {
+            return Err(StorageError::MetadataConflict(id));
+        }
+        let current = self.registry.candles(id, None)?;
+        if current.revision != revision {
+            return Err(bad("REVISION_CONFLICT"));
+        }
+        let now = self.books.now()?;
+        if self.config.trades.retention.enabled {
+            let cutoff = retention::cutoff(now, self.config.trades.retention.duration.get())?;
+            if rows.iter().any(|r| r.exchange_ts().0 < cutoff) {
+                return Err(StorageError::OutsideRetention);
+            }
+        }
+        let derived = self.books.cfg.enabled && derived(&current.settings);
+        if !derived && !self.books.provider.contains_key(&id) {
+            let index = self.raw_ids(id)?;
+            self.books.provider.insert(id, index);
+        }
+        let index = if derived {
+            &self
+                .books
+                .all
+                .get(&id)
+                .ok_or(StorageError::Unavailable)?
+                .ids
+        } else {
+            let index = self
+                .books
+                .provider
+                .get_mut(&id)
+                .ok_or(StorageError::Unavailable)?;
+            index.trim(&self.config, &self.budget, &self.resources)?;
+            index
+        };
+        let _scratch = self.budget.reserve(
+            rows.len()
+                .checked_mul(512 + self.config.trades.max_trade_id_bytes as usize)
+                .ok_or(StorageError::Overflow)?,
+        )?;
+        let mut positions = vec![];
+        let mut fresh = vec![];
+        let mut staged = HashMap::new();
+        let mut seen = HashMap::new();
+        for (i, t) in rows.iter().enumerate() {
+            if let Some(old) = seen.insert(t.trade_id(), t) {
+                if !equal(old, t) {
+                    return Err(bad("TRADE_ID_CONFLICT"));
+                }
+                continue;
+            }
+            if index.duplicate(t)? {
+                continue;
+            }
+            if !derived {
+                staged.insert(
+                    t.trade_id().to_owned(),
+                    (t.clone(), lease(&self.budget, t)?),
+                );
+            }
+            positions.push(i);
+            fresh.push(t.clone());
+        }
+        if fresh.is_empty() {
+            return Ok(IngestResult {
+                processed: rows.len(),
+                inserted: 0,
+                error: None,
+            });
+        }
+        let (inserted, error) = match self.append_events(id, &fresh, elapsed, now) {
+            Ok(n) => (n, None),
+            Err(StorageError::PartialWrite { accepted, source }) => (accepted, Some(*source)),
+            Err(e) => return Err(e),
+        };
+        if !derived {
+            let index = self
+                .books
+                .provider
+                .get_mut(&id)
+                .ok_or(StorageError::Unavailable)?;
+            for t in &fresh[..inserted] {
+                if let Some(entry) = staged.remove_entry(t.trade_id()) {
+                    index.hot.insert(entry.0, entry.1);
+                }
+            }
+        }
+        Ok(IngestResult {
+            processed: processed_prefix(&positions, inserted, rows.len()),
+            inserted,
+            error,
+        })
+    }
+}
+
+fn processed_prefix(positions: &[usize], inserted: usize, total: usize) -> usize {
+    positions.get(inserted).copied().unwrap_or(total)
+}
+
+#[test]
+fn partial_write_counts_interleaved_duplicates() {
+    assert_eq!(processed_prefix(&[0, 2], 1, 3), 2);
+    assert_eq!(processed_prefix(&[0, 2], 2, 4), 4);
 }

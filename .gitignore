@@ -2,3 +2,6 @@
 /data/
 .env
 __pycache__/
+# Local RustRover dev credentials and generated Cargo configurations
+/infrastructure/compose/.env.dev
+/.run/MDSE-dev-*.run.xml

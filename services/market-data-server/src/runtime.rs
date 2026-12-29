@@ -56,6 +56,7 @@ pub async fn run(
     let app = tokio::task::spawn_blocking(move || Application::open(config, token)).await??;
     let publisher = crate::events::Publisher::start(settings, app.state.events.clone())?;
     app.state.engine.event_sink(Box::new(publisher))?;
+    let _ingest = crate::http::ingest::start(&app.state)?;
     let listener = TcpListener::bind((host, port)).await?;
     tracing::info!("REST listener ready");
     let result = serve(listener, app, shutdown).await;

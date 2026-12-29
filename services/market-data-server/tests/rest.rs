@@ -319,6 +319,22 @@ async fn candle_sdk_on_direct_only_instrument() {
             .unwrap(),
         registration()
     );
+    let batch = market_protocol::IngestBatch {
+        schema_version: 1,
+        operation: "ingest.trades".into(),
+        batch_id: "sdk".into(),
+        instrument_id: registration().uuid,
+        price_scale: 8,
+        quantity_scale: 6,
+        settings_revision: 1,
+        trades: vec![row(2), row(2)],
+    };
+    let ack = sdk.ingest_trades(&batch).await.unwrap();
+    assert_eq!((ack.inserted, ack.duplicates), (1, 1));
+    assert_eq!(sdk.ingest_trades(&batch).await.unwrap().duplicates, 2);
+    let stats = sdk.ingest_stats().await.unwrap();
+    assert_eq!(stats["accepted"], "1");
+    assert_eq!(stats["duplicates"], "3");
     settings.intervals.push("1h".into());
     assert_eq!(
         sdk.configure_candles(id, 1, &settings)

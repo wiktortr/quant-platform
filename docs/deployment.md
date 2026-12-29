@@ -1,4 +1,4 @@
-# M8 — Linux and Docker deployment
+# Linux and Docker deployment
 
 MDSE runs as one owner of a local filesystem directory. REST is the only MVP
 network transport; the storage library remains usable directly. Use a Linux local
@@ -12,6 +12,9 @@ native-Linux physical power-loss behavior.
 From the repository root, with Docker Engine and Compose installed/running:
 
 ```sh
+# Generate once for a fresh deployment. Keep the values for subsequent starts.
+export SYNC_PASSWORD="$(openssl rand -hex 24)"
+export LIVE_PASSWORD="$(openssl rand -hex 24)"
 export MARKET_API_TOKEN="$(openssl rand -hex 32)"
 docker compose -f infrastructure/compose/compose.yaml up --build -d --wait
 curl --fail http://127.0.0.1:8080/health/ready
@@ -28,7 +31,10 @@ output into public logs because it can contain the token. Do not bake tokens int
 images, build arguments or TOML files.
 
 The build context is `../..` relative to the Compose file, i.e. the repository root.
-The multi-stage Dockerfile builds only market-data-server in release with
+The full project includes four application images and private PostgreSQL 17.
+Use the [metadata-only dev project](kraken-m10/operations.md#dev) for local processes.
+Each application has its own Dockerfile and runtime binary. The identical builder
+steps let BuildKit reuse a release build across all four images with
 Cargo.lock and Rust 1.99.1. Official Rust/Debian base manifest digests are pinned;
 Rust toolchain changes must update rust-toolchain.toml and Dockerfile together.
 APT packages are resolved at build time, so this is not a bit-identical package
@@ -36,7 +42,7 @@ snapshot. Review/rebuild updated base digests regularly. Runtime has the server,
 minimal runtime packages and curl for readiness; no Cargo/Rust compiler is copied.
 The allowlist .dockerignore excludes local data, .env, Git/IDE state and reports.
 
-The executable is PID 1 (exec-form ENTRYPOINT), runs as UID/GID **10001:10001**, and
+The server executable is PID 1 (exec-form ENTRYPOINT), runs as UID/GID **10001:10001**, and
 receives SIGTERM directly. Compose drops all capabilities, enables no-new-privileges
 and uses a read-only root filesystem. Only `/var/lib/mdse` is writable. The image
 prepares this empty directory with the runtime owner; Docker initializes the fresh
@@ -174,8 +180,9 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 cargo build --workspace --release
-docker build -t mdse:local -f infrastructure/docker/market-data-server/Dockerfile .
+docker compose -f infrastructure/compose/compose.yaml build
 python3 scripts/m8_smoke.py --image mdse:local
+sh scripts/m10_compose.sh
 python3 scripts/coverage.py
 ```
 
@@ -238,3 +245,11 @@ The console has no durable offset. Reconcile gaps with REST reads.
 Size storage.shutdown_timeout and the container grace period for the
 number of active instruments. The 100-instrument benchmark exceeded the
 default 30-second storage deadline on the development host.
+
+## M10 service topology
+
+See the [M10 specification](milestones/m10.md). See the [operator guide](kraken-m10/operations.md) for deployment and current limitations.
+
+## M11 proposal
+
+The [migration and rollback plan](catalog-m11/migration.md) requires a verified isolated copy and coordinated cutover. Continue using the current M10 deployment. Changing POSTGRES_DB alone does not migrate a populated volume.

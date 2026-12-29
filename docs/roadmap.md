@@ -191,14 +191,38 @@ Acceptance:
 - [x] OpenAPI matches the implemented API.
 - [x] README and technical documentation are up to date.
 
-## Beyond M9
+## M10 — Kraken Spot and Derivatives (locally verified)
+
+[Requirements and stages](milestones/m10.md) · [ADR 0018](decisions/0018-m10-kraken.md) · [Acceptance K01–K16](kraken-m10/acceptance.md)
+
+- [x] M10.1 — PostgreSQL metadata catalog, registration and independent live/history selection.
+- [x] M10.2 — Shared provider ingestion, REST and dedicated ZeroMQ acknowledgments.
+- [x] M10.3 — Unified derivatives live, reconnection and Spot live block.
+- [x] M10.4 — Historical paging, direct imports, coverage and repairs.
+- [x] M10.5 — Concurrent operation, failure recovery and diagnostics.
+- [x] M10.6 — Compatibility, Compose, CI configuration and measured report.
+
+Hosted CI for the local changes still requires publication.
+
+## M11 — Multi-provider instrument catalog (proposed)
+
+[Milestone](milestones/m11.md) · [ADR 0019](decisions/0019-m11-instrument-catalog.md) · [Acceptance](catalog-m11/acceptance.md)
+
+- [ ] M11.1 — Metadata schemas, providers, venues, feeds and asset taxonomy.
+- [ ] M11.2 — Economic instruments, listings, aliases, names and identifiers.
+- [ ] M11.3 — Product terms and non-tradable catalog entries.
+- [ ] M11.4 — Kraken adapters, selection policies and recovery state.
+- [ ] M11.5 — Indexed search, filters, pagination and rebuild.
+- [ ] M11.6 — Migration, rollback, deployment, IDE, CI and measured report.
+
+## Beyond M11
 
 Possible later phases, not authorized for implementation now:
 
-1. Kraken Derivatives ingestion and periodic provider reconciliation.
-2. Data quality and synchronization service.
-3. PostgreSQL global metadata registry.
-4. ZeroMQ request/response transport for commands and queries.
+1. Additional exchange adapters.
+2. Cross-provider data quality checks.
+3. Automatic rotation from an external asset ranking.
+4. General ZeroMQ command and query transport.
 5. Additional market data datasets.
 6. Non-time-based bars and additional microstructure analytics.
 7. Advanced compression codecs.

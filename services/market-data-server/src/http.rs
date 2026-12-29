@@ -1,5 +1,6 @@
 //! Bounded REST adapter. All engine operations and encoding run on blocking workers.
 mod candles;
+pub mod ingest;
 use crate::{Config, inspect};
 use axum::{
     Router,
@@ -65,6 +66,7 @@ pub(crate) struct AppState {
     degraded: AtomicBool,
     started: Instant,
     pub(crate) events: Arc<crate::events::EventMetrics>,
+    ingest: ingest::Counters,
     metrics: Metrics,
     secret: RandomState,
     _network: MemoryLease,
@@ -242,6 +244,7 @@ impl Application {
                 degraded: AtomicBool::new(false),
                 started: Instant::now(),
                 events: Arc::default(),
+                ingest: Default::default(),
                 metrics: Metrics::default(),
                 secret: RandomState::new(),
                 _network: network,
@@ -620,6 +623,13 @@ fn handle(
             )
         }
         ("GET", ["instruments", uuid]) => candles::detail(state, guard, uuid),
+        ("POST", ["ingest", "trades"]) => {
+            let (code, ack) = ingest::receive(state, body);
+            encoded(state, guard, code, &ack)
+        }
+        ("GET", ["storage", "ingest", "stats"]) => {
+            encoded(state, guard, StatusCode::OK, &state.ingest.stats(state))
+        }
         ("POST", ["trades"]) => write(state, guard, body),
         ("GET", ["trades", uuid]) => query(state, guard, id(uuid)?, p),
         ("POST", ["storage", "flush"]) => {
@@ -1714,7 +1724,9 @@ enabled=false
             }
         }
         walk(&document, &document);
-        assert_eq!(document["paths"].as_object().unwrap().len(), 26);
+        assert_eq!(document["paths"].as_object().unwrap().len(), 28);
+        assert!(document["paths"]["/api/v1/ingest/trades"]["post"].is_object());
+        assert!(document["paths"]["/api/v1/storage/ingest/stats"]["get"].is_object());
         assert!(document["paths"]["/api/v1/instruments"]["post"].is_object());
         assert!(document["paths"]["/api/v1/instruments"]["get"].is_object());
     }

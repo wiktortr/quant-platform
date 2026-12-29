@@ -217,3 +217,11 @@ python3 scripts/m9_matrix.py
 
 The matrix checker reads the recorded library and REST inputs in
 `benchmarks/results/m9/`. The standalone event runner uses POSIX wait4.
+
+## M10 workload and measurement plan
+
+See the [measurement plan](kraken-m10/acceptance.md) and [measured results and limits](../benchmarks/results/m10/report.md).
+
+## M11 proposal
+
+[Catalog benchmark plan](catalog-m11/acceptance.md) covers search, publication, migration and recovery from 10,000 to 5,000,000 listings. These are planned workloads. M10 results remain specific to M10.

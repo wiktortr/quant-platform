@@ -69,10 +69,16 @@ Do not create a separate network service for each internal module.
     │   └── production.toml
     ├── infrastructure/
     │   ├── docker/
-    │   │   └── market-data-server/
-    │   │       └── Dockerfile
+    │   │   ├── market-data-server/Dockerfile
+    │   │   ├── market-event-console/Dockerfile
+    │   │   ├── market-kraken-sync/Dockerfile
+    │   │   └── market-kraken-live/Dockerfile
+    │   ├── migrations/metadata/
+    │   │   ├── init.sh
+    │   │   └── 001.sql
     │   └── compose/
-    │       └── compose.yaml
+    │       ├── compose.yaml
+    │       └── compose.dev.yaml
     ├── benchmarks/
     │   ├── datasets/
     │   ├── scenarios/
@@ -428,3 +434,11 @@ The preceding write, ordering and partition rules describe trades.
 - Candle segment identity adds interval and physical source before partition.
   Resolve revisions and effective selection on one pinned view before pagination.
   See [storage and restart](candles-v3/storage.md).
+
+## M10 integration boundary
+
+See the [M10 specification](decisions/0018-m10-kraken.md). See the [operator guide](kraken-m10/operations.md) for deployment and current limitations.
+
+## M11 proposal
+
+[ADR 0019](decisions/0019-m11-instrument-catalog.md) separates the provider, venue, feed, economic instrument and listing. One listing owns one MDSE identity. The [catalog model](catalog-m11/schema.md) and its rebuildable search projection remain outside the engine.

@@ -553,3 +553,15 @@ quality in projections. Unknown statistics are null. Return warnings for stale
 fallback. Strict reads fail with 409 INCOMPLETE_DATA for stale, non-complete
 or known gaps. Bind cursors to UUID, filters and view version. Changed results
 give 409 CURSOR_STALE. Refresh by key and compare (source, revision).
+
+## M10 provider input
+
+POST /api/v1/ingest/trades and the optional ROUTER input use the same
+[batch and acknowledgment](kraken-m10/engine.md). HTTP 200 includes partial
+writes. Check processed before resubmitting a suffix. GET /api/v1/storage/ingest/stats
+reports process counters, limits and retention. The Rust client exposes
+ingest_trades and ingest_stats. POST /api/v1/trades retains M9 semantics.
+
+## M11 proposal
+
+[Catalog search and selection](catalog-m11/behavior.md) define a future internal sync CLI contract. Existing REST, SDK and ZeroMQ instrument_id values retain their MDSE meaning and map to listing_id. The catalog instrument_id stays internal. No new public routes.

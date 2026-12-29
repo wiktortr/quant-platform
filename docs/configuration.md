@@ -149,9 +149,9 @@ For Docker, bind the server to 0.0.0.0 inside the container.
 Publish its port to localhost by default.
 Supply authentication or explicitly configure an isolated trusted network.
 
-Do not add PostgreSQL, Redis or Kafka. M9 adds the console receiver.
+Through M9 the deployment excludes PostgreSQL, Redis and Kafka. M9 adds the console receiver. The [M10 configuration](../configs/kraken.toml) isolates PostgreSQL in the Kraken services and is not accepted by the M9 parser.
 
-Launch from the repository root after setting MARKET_API_TOKEN:
+Launch from the repository root after setting MARKET_API_TOKEN, SYNC_PASSWORD and LIVE_PASSWORD. For the [metadata-only dev project](kraken-m10/operations.md#dev), set only the two passwords.
 
     docker compose -f infrastructure/compose/compose.yaml up --build
 
@@ -257,7 +257,7 @@ acknowledgment durability or the persisted partition layout.
 Compose mounts production read-only at /etc/mdse/production.toml and sets
 MARKET_CONFIG_PATH. Explicit CLI --config still takes precedence; declared MARKET__
 overrides still win over TOML. MDSE_HTTP_PORT changes the localhost host port only;
-MDSE_IMAGE selects the local runtime image. Configuration changes require restart.
+MDSE_IMAGE selects the server image. MDSE_CONSOLE_IMAGE, MDSE_SYNC_IMAGE and MDSE_LIVE_IMAGE select the other application images. Configuration changes require restart.
 The image/Compose health check assumes container port 8080; change health and port
 mapping together if overriding the listener. RAM/CPU/PID/FD/stop/log limits are
 container examples, distinct from engine managed budgets. See [deployment and
@@ -304,3 +304,7 @@ in-flight encoding, queue reservations and receiver memory in capacity plans.
 Reject impossible single-event configurations. A batch that can never fit
 the configured publication budget needs a smaller batch (413 BATCH_TOO_LARGE).
 Temporary contention returns 429 BACKPRESSURE. The defaults are starting points for capacity tests.
+
+## M11 proposal
+
+Keep the current kraken database and credentials until [cutover](catalog-m11/migration.md). The proposed metadata database and catalog, collection and system schemas require coordinated adapter, Compose and RustRover updates. No new MDSE configuration keys.

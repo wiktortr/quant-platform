@@ -63,7 +63,23 @@ a separate console receiver in the workspace and Compose.
 - Docker and continuous integration.
 - Tests, benchmarks, OpenAPI and technical documentation.
 
-### Out of scope
+### M10 integration
+
+[Kraken ingestion and synchronization](milestones/m10.md) introduces two external
+services, a PostgreSQL metadata catalog and a dedicated MDSE provider input.
+[ADR 0018](decisions/0018-m10-kraken.md) describes the accepted boundary.
+Only these specific M9 exclusions change for M10. The engine retains local
+metadata, the existing segment format and the original REST write semantics.
+
+### M11 catalog proposal
+
+[Detailed requirements](milestones/m11.md) extend the M10 metadata catalog.
+[ADR 0019](decisions/0019-m11-instrument-catalog.md) awaits approval. Asset kind
+and sub_kind distinguish crypto/stablecoin (USDT) from crypto/native (BTC).
+An economic definition may have multiple independent data listings. Additional
+instrument types are descriptive only. M10 remains the runtime contract.
+
+### Out of scope through M9
 
 - PostgreSQL and external metadata stores.
 - WAL and transactional durability.

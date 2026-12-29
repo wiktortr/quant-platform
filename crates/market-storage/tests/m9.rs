@@ -590,3 +590,49 @@ fn t08_reopen_after_raw_seal_before_derived_publication() {
     }
     e.shutdown().unwrap();
 }
+
+#[test]
+fn provider_identity_is_serialized_across_restart_and_modes() {
+    for enabled in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = Arc::new(AtomicI64::new(A + 61 * S));
+        let e = open(&dir, &clock);
+        let meta = InstrumentMetadata {
+            uuid: id(),
+            price_scale: Scale::new(2).unwrap(),
+            quantity_scale: Scale::new(0).unwrap(),
+        };
+        let rev = u64::from(enabled);
+        if enabled {
+            e.configure_candles(id(), 0, settings()).unwrap();
+        }
+        let r = rows();
+        let batch = [r[0].clone(), r[0].clone(), r[1].clone()];
+        assert!(e.ingest_trades(meta, rev + 1, &batch).is_err());
+        let send = || e.ingest_trades(meta, rev, &batch).unwrap();
+        std::thread::scope(|s| {
+            let other = s.spawn(send);
+            let a = send();
+            let b = other.join().unwrap();
+            assert_eq!(
+                (a.processed, b.processed, a.inserted + b.inserted),
+                (3, 3, 2)
+            );
+        });
+        let conflict = tick(20, 1, 4, "t1", TradeSide::Sell, "liquidation", 101);
+        assert!(
+            e.ingest_trades(meta, rev, &[r[2].clone(), conflict])
+                .is_err()
+        );
+        e.append_trades(id(), &r[2..3]).unwrap();
+        assert_eq!(e.ingest_trades(meta, rev, &r[..3]).unwrap().inserted, 0);
+        e.seal(id()).unwrap();
+        e.shutdown().unwrap();
+        let e = open(&dir, &clock);
+        assert_eq!(e.ingest_trades(meta, rev, &r[..3]).unwrap().inserted, 0);
+        if enabled {
+            assert_eq!(read(&e)[0].volume, 9);
+        }
+        e.shutdown().unwrap();
+    }
+}
