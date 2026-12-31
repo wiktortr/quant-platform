@@ -184,6 +184,8 @@ pub struct AcceptedRange {
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ErrorResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub operation_id: Option<String>,
     pub error: ApiError,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accepted: Option<usize>,
@@ -195,6 +197,7 @@ pub struct ErrorResponse {
 impl ErrorResponse {
     pub fn new(code: &str, message: &str, retryable: bool) -> Self {
         Self {
+            operation_id: None,
             error: ApiError {
                 code: code.into(),
                 message: message.into(),

@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import secrets
 import signal
 import socket
 import subprocess
@@ -40,7 +39,7 @@ def main():
         text = f'''[server]
 port={port}
 max_request_bytes=65536
-max_response_bytes=131072
+max_response_bytes=262144
 max_batch_rows=100
 max_query_rows=100
 default_query_rows=10
@@ -64,16 +63,14 @@ enabled=false
 '''
         config = temporary / 'config.toml'
         config.write_text(text)
-        token = secrets.token_urlsafe(24)
         environment = {k: v for k, v in os.environ.items() if not k.startswith('MARKET_')}
-        environment['MARKET_API_TOKEN'] = token
+
         process = subprocess.Popen([str(args.binary.resolve()), '--config', str(config)], cwd=ROOT, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         checks = 0
-        def request(path, schema, body=None, status=200, auth=True):
+        def request(path, schema, body=None, status=200):
             nonlocal checks
             headers = {'Connection': 'close'}
-            if auth:
-                headers['Authorization'] = f'Bearer {token}'
+
             if body is not None:
                 headers['Content-Type'] = 'application/json'
             payload = json.dumps(body).encode() if body is not None else None
@@ -84,8 +81,8 @@ enabled=false
                 response = error
             with response:
                 assert response.status == status, (path, response.status)
-                data = response.read(131073)
-                assert len(data) <= 131072
+                data = response.read(262145)
+                assert len(data) <= 262144
                 value = json.loads(data) if schema != 'text' else data.decode()
                 if validator and schema not in ('text', 'document'):
                     validator(schema, value)
@@ -95,13 +92,13 @@ enabled=false
             deadline = time.monotonic() + 10
             while True:
                 try:
-                    request('/health/ready', 'Health', auth=False)
+                    request('/health/ready', 'Health')
                     break
                 except (URLError, ConnectionError):
                     assert process.poll() is None, 'server failed to start'
                     assert time.monotonic() < deadline, 'startup deadline exceeded'
                     time.sleep(.02)
-            request('/health/live', 'Health', auth=False)
+            request('/health/live', 'Health')
             registration = {'uuid': '019b2a1c-7f10-7000-8000-123456789abc', 'price_scale': 8, 'quantity_scale': 6}
             uuid = registration['uuid']
             request('/api/v1/instruments', 'RegisterInstrument', registration, 201)
@@ -118,7 +115,7 @@ enabled=false
                 request(path, schema)
             request('/api/v1/storage/flush', 'FlushResult', {})
             request(f'/api/v1/trades/{uuid}?from=0&to=3&columns=exchange_ts,price&limit=1&cursor={cursor}', 'Error', status=409)
-            request('/api/v1/storage/stats', 'Error', status=401, auth=False)
+            request('/api/v1/storage/stats', 'Stats')
             request(f'/api/v1/trades/{uuid}?from=3&to=0', 'Error', status=400)
             request('/api/v1/storage/stats', 'Error', body={}, status=405)
             assert 'mdse_accepted_trades_total 2' in request('/metrics', 'text')
@@ -127,12 +124,14 @@ enabled=false
             stdout, stderr = process.communicate(timeout=10)
             assert process.returncode == 0, 'graceful shutdown failed'
             output = (stdout + stderr).decode()
-            assert token not in output and directory not in output
-            print(f'M6 smoke: PASS ({checks} HTTP responses, i64 projection, auth, cursor, SIGTERM and clean exit; OpenAPI/schema validation {"PASS" if validator else "not requested"}).')
+            assert directory not in output
+            print(f'M6 smoke: PASS ({checks} HTTP responses, i64 projection, cursor, SIGTERM and clean exit; OpenAPI/schema validation {"PASS" if validator else "not requested"}).')
         finally:
             if process.poll() is None:
                 process.kill()
                 process.communicate(timeout=5)
 
 if __name__ == '__main__':
-    main()
+    from m11_fixture import database
+    with database():
+        main()

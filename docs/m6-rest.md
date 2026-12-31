@@ -32,13 +32,7 @@ non-durable/uncertain-acceptance semantics.
 
 ## Authentication and transport bounds
 
-`MARKET_API_TOKEN` optionally protects every API, inspection, flush, metrics and
-OpenAPI route. A configured token is required even on loopback. Non-loopback
-binding still requires a token or explicit isolated-network opt-in. Credentials
-must be nonempty visible ASCII, at most 4096 bytes; empty means disabled.
-Invalid/non-UTF-8 credentials fail startup. Credentials are excluded from Debug,
-logs and error messages. Comparison uses the established subtle constant-time
-comparison. Generic `/health/live` and `/health/ready` are public.
+M11 rejects MARKET_API_TOKEN. Isolate all endpoints, including inspection, metrics and writes. Non-loopback binding requires explicit isolated-network opt-in.
 
 The connection cap equals `max_concurrent_requests`; excess accepted sockets are
 closed before HTTP service. Connections use a 16 KiB HTTP parser buffer and

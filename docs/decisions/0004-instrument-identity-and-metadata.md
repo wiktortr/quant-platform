@@ -1,5 +1,7 @@
 # ADR-0004: UUID v7 and local instrument metadata
 
+> M11 changes instrument registry persistence under [ADR 0020](0020-m11-postgres-registry.md). Earlier releases retain this decision.
+
 Status: Accepted for MVP specification.
 
 ## Context

@@ -101,14 +101,7 @@ pub fn db(live: bool) -> Result<postgres::Client> {
     } else {
         "KRAKEN_SYNC_DATABASE_URL"
     };
-    let mut cfg = env::var(key)?
-        .parse::<postgres::Config>()
-        .map_err(|_| anyhow::anyhow!("invalid database configuration"))?;
-    let mut db = cfg
-        .connect_timeout(Duration::from_secs(3))
-        .connect(postgres::NoTls)?;
-    db.batch_execute("SET statement_timeout='15s'; SET lock_timeout='5s'")?;
-    Ok(db)
+    market_metadata::connect(key)
 }
 #[derive(Clone, Debug)]
 pub struct Instrument {
@@ -142,7 +135,7 @@ impl Instrument {
     }
 }
 pub fn selected(db: &mut postgres::Client, live: bool, max: usize) -> Result<Vec<Instrument>> {
-    let rows=db.query("SELECT * FROM subscriptions WHERE CASE WHEN $1 THEN live ELSE sync END ORDER BY id LIMIT $2",&[&live,&(max as i64+1)])?;
+    let rows=db.query("SELECT * FROM subscriptions WHERE CASE WHEN $1 THEN live ELSE sync END ORDER BY priority DESC,id LIMIT $2",&[&live,&(max as i64+1)])?;
     ensure!(rows.len() <= max, "active limit exceeded");
     rows.into_iter()
         .map(|r| {
@@ -268,9 +261,6 @@ pub fn mdse(
     data: Option<Value>,
 ) -> Result<Value> {
     let mut r = h.request(method.parse()?, format!("{}/api/v1/{path}", c.mdse_url));
-    if let Ok(token) = env::var("MARKET_API_TOKEN") {
-        r = r.bearer_auth(token)
-    }
     if let Some(v) = data {
         r = r.json(&v)
     }

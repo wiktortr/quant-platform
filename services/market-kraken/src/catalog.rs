@@ -1,14 +1,18 @@
 use super::*;
 use postgres::{Client as Db, Transaction};
-use std::collections::{BTreeSet, HashSet};
 use uuid::Uuid;
 pub fn migrate(db: &mut Db) -> Result<()> {
-    let mut tx = db.transaction()?;
-    tx.batch_execute(include_str!(
-        "../../../infrastructure/migrations/metadata/001.sql"
-    ))?;
-    tx.commit()?;
-    Ok(())
+    if db
+        .query_one(
+            "SELECT to_regclass('system.schema_versions') IS NOT NULL",
+            &[],
+        )?
+        .get::<_, bool>(0)
+    {
+        market_metadata::verify(db)
+    } else {
+        market_metadata::migrate(db)
+    }
 }
 fn canonical(s: &str) -> &str {
     match s {
@@ -79,6 +83,31 @@ fn rows(v: &Value, spot: bool) -> Result<Vec<Value>> {
     Ok(out)
 }
 pub fn refresh(db: &mut Db, c: &Config, h: &Client, spot: bool) -> Result<usize> {
+    refresh_job(db, c, h, spot, None)
+}
+pub(super) fn refresh_job(
+    db: &mut Db,
+    c: &Config,
+    h: &Client,
+    spot: bool,
+    lease: Option<(&str, i64)>,
+) -> Result<usize> {
+    let feed = if spot { 1_i32 } else { 2 };
+    let attempt:i64=db.query_one("INSERT INTO system.catalog_runs(feed_id,status) SELECT $1,'running' FROM catalog.feeds f JOIN catalog.providers p ON p.id=f.provider_id WHERE f.id=$1 AND f.enabled AND p.enabled RETURNING id",&[&feed])?.get(0);
+    let result = refresh_inner(db, c, h, spot, attempt, lease);
+    if result.is_err() {
+        db.execute("UPDATE system.catalog_runs SET status='failed',finished_at=now(),error_code='REFRESH_FAILED' WHERE id=$1",&[&attempt])?;
+    }
+    result
+}
+fn refresh_inner(
+    db: &mut Db,
+    c: &Config,
+    h: &Client,
+    spot: bool,
+    attempt: i64,
+    lease: Option<(&str, i64)>,
+) -> Result<usize> {
     let (market, url) = if spot {
         ("spot", format!("{}/AssetPairs", c.spot_rest))
     } else {
@@ -98,7 +127,20 @@ pub fn refresh(db: &mut Db, c: &Config, h: &Client, spot: bool) -> Result<usize>
     }
     let mut tx = db.transaction()?;
     tx.batch_execute("SELECT pg_advisory_xact_lock(9485361); CREATE TEMP TABLE incoming (id text,product text,series text,rest text UNIQUE,ws text UNIQUE,base text,quote text,kind text,unit text,tick numeric,qty_step numeric,multiplier numeric,ps int,qs int,status text,expiry text,settlement text, UNIQUE(product,series)) ON COMMIT DROP")?;
+    if let Some((id, generation)) = lease {
+        ensure!(tx.query_opt("SELECT id FROM system.sync_jobs WHERE id::text=$1 AND lease_generation=$2 AND state='running' AND lease_until>now() FOR UPDATE",&[&id,&generation])?.is_some(),"lost catalog lease");
+    }
+    let fresh=tx.query_one("SELECT NOT EXISTS(SELECT FROM system.catalog_runs x JOIN system.catalog_runs r USING(feed_id) WHERE r.id=$1 AND x.id>r.id AND x.status='success')",&[&attempt])?.get::<_,bool>(0);
+    if !fresh {
+        tx.execute(
+            "UPDATE system.catalog_runs SET status='superseded',finished_at=now() WHERE id=$1",
+            &[&attempt],
+        )?;
+        tx.commit()?;
+        return Ok(0);
+    }
     tx.execute("INSERT INTO incoming SELECT * FROM jsonb_populate_recordset(NULL::incoming,$1::text::jsonb)",&[&serde_json::to_string(&list)?])?;
+    let created:i32=tx.query_one("SELECT count(*)::int FROM incoming n WHERE NOT EXISTS(SELECT FROM instruments i WHERE i.market=$1 AND (i.product,i.series)=(n.product,n.series))",&[&market])?.get(0);
     tx.batch_execute("INSERT INTO assets(id,code) SELECT base,base FROM incoming UNION SELECT quote,quote FROM incoming ON CONFLICT DO NOTHING")?;
     tx.execute("UPDATE instruments SET status='missing' WHERE market=$1 AND NOT EXISTS (SELECT 1 FROM incoming n WHERE (n.product,n.series)=(instruments.product,instruments.series))",&[&market])?;
     tx.execute("INSERT INTO instruments AS i(id,market,product,series,base,quote,kind,unit,tick,qty_step,multiplier,ps,qs,status,expiry,settlement,generation)
@@ -111,6 +153,9 @@ pub fn refresh(db: &mut Db, c: &Config, h: &Client, spot: bool) -> Result<usize>
     tx.batch_execute(
         "INSERT INTO instrument_policy(id) SELECT id FROM incoming ON CONFLICT DO NOTHING",
     )?;
+    tx.execute("SELECT catalog.publish_kraken($1)", &[&market])?;
+    tx.execute("UPDATE system.catalog_runs SET status='success',finished_at=now(),instruments_received=$2,instruments_created=$3,instruments_updated=$2::int-$3::int,
+      instruments_missing=(SELECT count(*) FROM instruments WHERE market=$1 AND status='missing') WHERE id=$4",&[&market,&i32::try_from(list.len())?,&created,&attempt])?;
     tx.commit()?;
     Ok(list.len())
 }
@@ -159,8 +204,8 @@ pub fn bind(
 
 pub fn register(db: &mut Db, c: &Config, h: &Client) -> Result<()> {
     let selected = db.query(
-        "SELECT id,ps,qs,mode,intervals,generation,registration FROM instruments
-        JOIN instrument_policy USING(id) WHERE (live_enabled OR sync_enabled)
+        "SELECT i.id,ps,qs,coalesce(cs.mode,p.mode),CASE WHEN cs.instrument_id IS NULL THEN p.intervals ELSE ARRAY(SELECT interval_code FROM engine.candle_intervals WHERE instrument_id=cs.instrument_id AND enabled ORDER BY interval_code) END,generation,registration FROM instruments i
+        JOIN instrument_policy p USING(id) LEFT JOIN engine.candle_settings cs ON cs.instrument_id=i.id::uuid WHERE (live_enabled OR sync_enabled)
         AND status IN ('online','expired') AND registration!='conflict' LIMIT $1",
         &[&(c.max_active as i64 + 1)],
     )?;
@@ -191,7 +236,14 @@ pub fn register(db: &mut Db, c: &Config, h: &Client) -> Result<()> {
             || info["price_scale"] != body["price_scale"]
             || info["quantity_scale"] != body["quantity_scale"]
             || info["candles"]["mode"] != settings["mode"]
-            || info["candles"]["intervals"] != settings["intervals"]
+            || info["candles"]["intervals"].as_array().is_none_or(|a| {
+                a.len() != settings["intervals"].as_array().map_or(0, Vec::len)
+                    || a.iter().any(|v| {
+                        !settings["intervals"]
+                            .as_array()
+                            .is_some_and(|b| b.contains(v))
+                    })
+            })
         {
             db.execute(
                 "UPDATE instruments SET registration='conflict' WHERE id=$1 AND generation=$2",
@@ -220,80 +272,23 @@ fn lock(tx: &mut Transaction<'_>, rev: i64) -> Result<i64> {
     r.checked_add(1).context("revision overflow")
 }
 pub fn set(db: &mut Db, id: &str, live: bool, sync: bool, rev: i64) -> Result<()> {
-    let mut tx = db.transaction()?;
-    let next = lock(&mut tx, rev)?;
-    ensure!(tx.execute("UPDATE instrument_policy SET live_enabled=$2,sync_enabled=$3,manual=true,source='manual',revision=$4 WHERE id=$1",&[&id,&live,&sync,&next])?==1,"unknown UUID");
-    tx.execute("UPDATE control SET revision=$1", &[&next])?;
-    tx.commit()?;
+    market_metadata::api::policy(
+        db,
+        "PATCH",
+        id,
+        json!({"expected_revision":rev,"live_enabled":live,"sync_enabled":sync}),
+    )?;
     Ok(())
 }
-#[derive(Deserialize)]
-struct Rank {
-    as_of_utc: String,
-    source: String,
-    rank: u32,
-    asset_id: String,
-}
 pub fn top(db: &mut Db, path: &str, rev: i64, apply: bool) -> Result<()> {
-    top_at(db, path, rev, apply, now())
-}
-fn top_at(db: &mut Db, path: &str, rev: i64, apply: bool, at: i64) -> Result<()> {
-    let file = std::fs::File::open(path)?;
-    ensure!(file.metadata()?.len() <= 1048576);
-    let mut rows = csv::Reader::from_reader(file)
-        .deserialize::<Rank>()
-        .collect::<Result<Vec<_>, _>>()?;
-    rows.sort_by(|a, b| (a.rank, &a.asset_id).cmp(&(b.rank, &b.asset_id)));
-    let first = rows.first().context("empty ranking")?;
-    let stamp = iso(&json!(first.as_of_utc))?;
-    ensure!(
-        (0..=86400000000000).contains(&(i128::from(at) - i128::from(stamp))),
-        "ranking expired"
-    );
-    ensure!(
-        !first.source.is_empty()
-            && rows
-                .iter()
-                .all(|r| r.rank > 0 && r.source == first.source && r.as_of_utc == first.as_of_utc)
-    );
-    let mut tx = db.transaction()?;
-    let next = lock(&mut tx, rev)?;
-    let mut seen = HashSet::new();
-    let mut ids = BTreeSet::new();
-    for r in &rows {
-        if !seen.insert(&r.asset_id) {
-            continue;
-        }
-        let result=tx.query("SELECT i.id FROM instruments i JOIN assets a ON i.base=a.id WHERE a.ranking_id=$1 AND a.kind='crypto' AND i.market='spot' AND i.quote='USD' AND i.status='online' AND i.registration!='conflict'",&[&r.asset_id])?;
-        if result.len() == 1 {
-            ids.insert(result[0].get::<_, String>(0));
-        } else {
-            eprintln!("excluded {} (missing, ambiguous or ineligible)", r.asset_id)
-        }
-        if ids.len() == 10 {
-            break;
-        }
-    }
-    ensure!(ids.len() == 10, "fewer than ten eligible assets");
-    let ids: Vec<_> = ids.into_iter().collect();
-    let ranking: Vec<_> = rows
-        .iter()
-        .map(|r| format!("{}:{}", r.rank, r.asset_id))
-        .collect();
-    let changes=tx.query("SELECT id,manual FROM instrument_policy WHERE live_enabled IS DISTINCT FROM (id=ANY($1)) OR sync_enabled IS DISTINCT FROM (id=ANY($1))",&[&ids])?;
-    for r in &changes {
-        let id: String = r.get(0);
-        println!("{id} live=sync={}", ids.contains(&id));
-        ensure!(!r.get::<_, bool>(1), "manual override {id}")
-    }
-    if !apply {
-        return Ok(());
-    }
-    if changes.is_empty() && !tx.query("SELECT 1 FROM selection_versions WHERE revision=$1 AND source=$2 AND as_of=$3::text::timestamptz AND ranking=$4",&[&rev,&first.source,&first.as_of_utc,&ranking])?.is_empty(){return Ok(())}
-    tx.execute("UPDATE instrument_policy SET live_enabled=(id=ANY($1)),sync_enabled=(id=ANY($1)),source='market_cap',revision=$2 WHERE NOT manual",&[&ids,&next])?;
-    tx.execute("INSERT INTO selection_versions(revision,source,as_of,method,ranking) VALUES($1,$2,$3::text::timestamptz,'market_cap',$4)",&[&next,&first.source,&first.as_of_utc,&ranking])?;
-    tx.execute("UPDATE control SET revision=$1", &[&next])?;
-    tx.commit()?;
+    ensure!(std::fs::metadata(path)?.len() <= 1048576);
+    let result = market_metadata::api::selection(
+        db,
+        json!({"expected_revision":rev,"csv":std::fs::read_to_string(path)?}),
+        apply,
+    )?;
+    println!("{result}");
+    ensure!(result["blocked"] == false, "selection blocked");
     Ok(())
 }
 #[derive(Deserialize)]
@@ -328,60 +323,5 @@ pub fn gap(db: &mut Db, id: &str, a: i64, b: i64, reason: &str) -> Result<()> {
     for r in tx.query("DELETE FROM sync_gaps WHERE id=$1 AND dataset='trades' AND status='pending' AND reason=$2 AND from_ns<=$4 AND to_ns>=$3 RETURNING from_ns,to_ns",&[&id,&reason,&a,&b])?{lo=lo.min(r.get(0));hi=hi.max(r.get(1))}
     tx.execute("INSERT INTO sync_gaps(id,dataset,from_ns,to_ns,reason) VALUES($1,'trades',$2,$3,$4) ON CONFLICT(id,dataset,from_ns,reason) DO UPDATE SET status='pending',to_ns=excluded.to_ns",&[&id,&lo,&hi,&reason])?;
     tx.commit()?;
-    Ok(())
-}
-
-#[test]
-#[ignore = "run by scripts/m10_smoke.py with a disposable migrated PostgreSQL"]
-fn ranking_at_fixture_time() -> Result<()> {
-    let mut conn = db(false)?;
-    // Only shadow tables in this connection. The real policy is checked separately.
-    conn.batch_execute("
-      CREATE TEMP TABLE control AS SELECT 0::bigint AS revision;
-      CREATE TEMP TABLE selection_versions (LIKE public.selection_versions INCLUDING ALL);
-      CREATE TEMP TABLE assets AS SELECT 'A'||lpad(n::text,2,'0') AS id,
-        'A'||lpad(n::text,2,'0') AS ranking_id,CASE WHEN n=2 THEN 'stablecoin' ELSE 'crypto' END AS kind
-        FROM generate_series(1,12) AS n;
-      CREATE TEMP TABLE instruments AS SELECT id||market AS id,id AS base,market,'USD' AS quote,
-        'online' AS status,'pending' AS registration FROM assets CROSS JOIN (VALUES('spot'),('derivatives')) m(market)
-        WHERE market='derivatives' OR id<>'A04';
-      CREATE TEMP TABLE instrument_policy AS SELECT id,false AS manual,false AS live_enabled,false AS sync_enabled,
-        'default'::text AS source,0::bigint AS revision FROM instruments;")?;
-    let fixture = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/kraken-m10/ranking.csv"
-    );
-    let at = iso(&json!("2026-12-17T01:00:00Z"))?;
-    top_at(&mut conn, fixture, 0, true, at)?;
-    top_at(&mut conn, fixture, 1, true, at)?;
-    assert!(top_at(&mut conn, fixture, 0, true, at).is_err());
-    assert!(top_at(&mut conn, fixture, 1, true, at + 86_400_000_000_000).is_err());
-    let active: Vec<String> = conn
-        .query(
-            "SELECT id FROM instrument_policy WHERE live_enabled OR sync_enabled ORDER BY id",
-            &[],
-        )?
-        .iter()
-        .map(|r| r.get(0))
-        .collect();
-    assert_eq!(
-        active,
-        [1, 3, 5, 6, 7, 8, 9, 10, 11, 12].map(|n| format!("A{n:02}spot"))
-    );
-    assert_eq!(
-        conn.query_one(
-            "SELECT count(*) FROM instrument_policy WHERE live_enabled AND sync_enabled",
-            &[]
-        )?
-        .get::<_, i64>(0),
-        10
-    );
-    conn.execute("DELETE FROM instruments WHERE base='A12'", &[])?;
-    assert!(top_at(&mut conn, fixture, 1, true, at).is_err());
-    assert_eq!(
-        conn.query_one("SELECT revision FROM control", &[])?
-            .get::<_, i64>(0),
-        1
-    );
     Ok(())
 }

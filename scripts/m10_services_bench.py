@@ -98,6 +98,8 @@ def run(db, rep):
 
     dbname = f"bench{rep}"
     docker("exec", db, "createdb", "-U", "postgres", dbname)
+    from m11_fixture import connect_fixture
+    connect_fixture(db, dbname)
     host = docker("port", db, "5432/tcp")
     usage = {}
     with (

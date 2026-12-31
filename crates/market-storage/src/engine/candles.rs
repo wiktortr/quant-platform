@@ -411,6 +411,14 @@ impl StorageEngine {
         metadata: InstrumentMetadata,
         settings: Settings,
     ) -> Result<Registration> {
+        self.register_at(metadata, settings, None)
+    }
+    pub fn register_at(
+        &self,
+        metadata: InstrumentMetadata,
+        settings: Settings,
+        activation: Option<i64>,
+    ) -> Result<Registration> {
         self.candles(move |w| {
             let settings = normalize(settings, w.books.cfg.max_intervals_per_instrument)?;
             let id = metadata.uuid;
@@ -420,7 +428,7 @@ impl StorageEngine {
                 CandleSettings {
                     settings,
                     revision: 1,
-                    effective_from_ns: Some(w.books.now()?.to_string()),
+                    effective_from_ns: Some(activation.unwrap_or(w.books.now()?).to_string()),
                 }
             };
             let result = w
@@ -457,7 +465,16 @@ impl StorageEngine {
         revision: u64,
         settings: Settings,
     ) -> Result<CandleSettings> {
-        self.candles(move |w| w.configure(id, revision, settings))
+        self.configure_at(id, revision, settings, None)
+    }
+    pub fn configure_at(
+        &self,
+        id: InstrumentId,
+        revision: u64,
+        settings: Settings,
+        activation: Option<i64>,
+    ) -> Result<CandleSettings> {
+        self.candles(move |w| w.configure(id, revision, settings, activation))
     }
     pub fn import_candles(&self, id: InstrumentId, rows: Vec<Candle>) -> Result<Imported> {
         if rows.len() > self.config.max_batch_rows {
@@ -683,10 +700,16 @@ impl Writer {
         }
         Ok(())
     }
-    fn configure(&mut self, id: InstrumentId, rev: u64, s: Settings) -> Result<CandleSettings> {
+    fn configure(
+        &mut self,
+        id: InstrumentId,
+        rev: u64,
+        s: Settings,
+        activation: Option<i64>,
+    ) -> Result<CandleSettings> {
         self.catalog.metadata(id)?;
         let settings = normalize(s, self.books.cfg.max_intervals_per_instrument)?;
-        let now = self.books.now()?;
+        let now = activation.unwrap_or(self.books.now()?);
         let current = self.registry.candles(id, None)?;
         if current.revision != rev {
             return Err(bad("PRECONDITION_FAILED"));

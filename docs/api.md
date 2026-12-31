@@ -1,5 +1,7 @@
 # REST API Specification
 
+> M11 runtime and verification status are documented in the [runbook](catalog-m11/runbook.md). Earlier milestone sections describe their original baseline.
+
 Base URL: /api/v1
 Transport: HTTP with JSON.
 Recommended server: Axum and Tokio.
@@ -480,14 +482,9 @@ Do not leak internal file paths, secrets or stack traces.
 
 Default host: 127.0.0.1.
 
-Use an optional configured bearer credential for trusted API clients.
-If listening on a non-loopback address, require authentication or
-explicitly approved isolated-network deployment configuration.
-
-Protect admin endpoints, inspection details and metrics.
-
-TLS may be terminated by an external reverse proxy.
-Do not expose an unauthenticated engine directly to the Internet.
+M11 exposes administrative HTTP without authentication. Bind loopback or
+explicitly isolate the Compose network. See [access rules](catalog-m11/api.md).
+Never expose the service to the Internet.
 
 ## 10. M9 outbound events
 
@@ -502,8 +499,7 @@ Keep socket dependencies in the server and console receiver.
 ## 11. M6 implementation
 
 All endpoint inventory operations are implemented. The matching
-[OpenAPI 3.1 document](openapi.json) is served at `/openapi.json` with the same
-configured API authentication. See [M6 transport/resource/error details](m6-rest.md).
+[OpenAPI 3.1 document](openapi.json) is served at `/openapi.json` without authentication. See [M6 transport/resource/error details](m6-rest.md).
 Application validation additionally identifies INVALID_SCALE, INVALID_COLUMNS,
 INVALID_FILTER, INVALID_LIMIT, INVALID_PARTITION, INVALID_SEGMENT, INVALID_REQUEST
 and RESPONSE_TOO_LARGE; unknown routes/methods return structured 404/405 errors.
@@ -562,6 +558,12 @@ writes. Check processed before resubmitting a suffix. GET /api/v1/storage/ingest
 reports process counters, limits and retention. The Rust client exposes
 ingest_trades and ingest_stats. POST /api/v1/trades retains M9 semantics.
 
-## M11 proposal
+## M11 implementation and remaining acceptance checks
 
-[Catalog search and selection](catalog-m11/behavior.md) define a future internal sync CLI contract. Existing REST, SDK and ZeroMQ instrument_id values retain their MDSE meaning and map to listing_id. The catalog instrument_id stays internal. No new public routes.
+The [M11 REST contract](catalog-m11/api.md) lists methods, filters, representations,
+errors and concurrency checks. Catalog IDs and registered UUIDs are distinct.
+Existing responses keep their default shape. M11 removes Bearer under
+[ADR 0022](decisions/0022-m11-rest-access.md). Use [OpenAPI](openapi.json) for the current paths. The Rust client exposes
+search_catalog for typed pages of CatalogHit and metadata for other catalog
+operations, including conditional writes and idempotent jobs. Keep the listener
+isolated even for reads. See [local setup](catalog-m11/runbook.md).

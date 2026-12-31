@@ -63,13 +63,23 @@ pub enum Registration {
 
 /// One owning handle per data root. No unbounded in-memory registry cache.
 /// Mutations require &mut self; the OS lock remains held until this handle drops.
+pub type RegistrySnapshot =
+    std::collections::HashMap<InstrumentId, (InstrumentMetadata, market_types::CandleSettings)>;
 pub struct Registry {
+    snapshot: Option<RegistrySnapshot>,
     _lock: std::sync::Arc<File>,
     layout: PathBuf,
     resolver: PartitionResolver,
 }
 impl Registry {
     pub fn open(root: impl AsRef<Path>, interval_ns: i64) -> Result<Self> {
+        Self::open_snapshot(root, interval_ns, None)
+    }
+    pub(crate) fn open_snapshot(
+        root: impl AsRef<Path>,
+        interval_ns: i64,
+        snapshot: Option<RegistrySnapshot>,
+    ) -> Result<Self> {
         let resolver = PartitionResolver::new(interval_ns)?;
         let root = root.as_ref();
         fs::create_dir_all(root)?;
@@ -128,6 +138,7 @@ impl Registry {
             Err(e) => return Err(e.into()),
         }
         let registry = Self {
+            snapshot,
             _lock: std::sync::Arc::new(lock),
             layout,
             resolver,
@@ -146,6 +157,24 @@ impl Registry {
             filesystem::directory(&entry.path())?;
             registry.instrument_metadata(id)?;
         }
+        if let Some(entries) = &registry.snapshot {
+            // The snapshot is not published until bootstrap completes. Synchronize
+            // the common parent once, before the storage engine can accept writes.
+            let mut changed = false;
+            for id in entries.keys() {
+                let path = registry.layout.join(id.to_string());
+                match fs::create_dir(&path) {
+                    Ok(()) => changed = true,
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                        filesystem::directory(&path)?
+                    }
+                    Err(e) => return Err(e.into()),
+                }
+            }
+            if changed {
+                filesystem::sync_directory(&registry.layout)?;
+            }
+        }
         Ok(registry)
     }
 
@@ -160,6 +189,12 @@ impl Registry {
     }
 
     pub fn instrument_metadata(&self, id: InstrumentId) -> Result<InstrumentMetadata> {
+        if let Some(entries) = &self.snapshot {
+            return entries
+                .get(&id)
+                .map(|v| v.0)
+                .ok_or(StorageError::UnknownInstrument(id));
+        }
         let path = self.layout.join(id.to_string());
         match fs::symlink_metadata(&path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -173,10 +208,19 @@ impl Registry {
     }
 
     pub(crate) fn candles(
-        &self,
+        &mut self,
         id: InstrumentId,
         update: Option<market_types::CandleSettings>,
     ) -> Result<market_types::CandleSettings> {
+        if let Some(entries) = &mut self.snapshot {
+            let item = entries
+                .get_mut(&id)
+                .ok_or(StorageError::UnknownInstrument(id))?;
+            if let Some(cfg) = update {
+                item.1 = cfg;
+            }
+            return Ok(item.1.clone());
+        }
         self.instrument_metadata(id)?;
         let p = self.layout.join(id.to_string()).join("metadata.toml");
         let mut file: InstrumentFile = read_metadata(&p)?;
@@ -199,6 +243,14 @@ impl Registry {
             Ok(_) => return Err(StorageError::MetadataConflict(metadata.uuid)),
             Err(StorageError::UnknownInstrument(_)) => (),
             Err(error) => return Err(error),
+        }
+        if let Some(entries) = &mut self.snapshot {
+            entries
+                .try_reserve(1)
+                .map_err(|_| StorageError::Allocation)?;
+            filesystem::ensure_directory(&self.layout.join(metadata.uuid.to_string()))?;
+            entries.insert(metadata.uuid, (metadata, candles.unwrap_or_default()));
+            return Ok(Registration::Created);
         }
         let temporary = self.layout.join(format!("{}.tmp", metadata.uuid));
         fs::create_dir(&temporary)?;

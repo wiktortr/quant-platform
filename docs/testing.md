@@ -1,5 +1,7 @@
 # Test and Quality Requirements
 
+> M11 runtime and verification status are documented in the [runbook](catalog-m11/runbook.md). Earlier milestone sections describe their original baseline.
+
 ## 1. Unit tests
 
 - UUID v7 parsing, version and canonical path validation.
@@ -394,7 +396,7 @@ configuration and never uses an operator's data directory.
 After a release build, use Python 3.11+, pyzmq 27.3.0, websockets 17.4 and Docker.
 Run python3 scripts/m10_smoke.py with a disposable PostgreSQL 17 container.
 The test uses local WS and HTTP fixtures. It explicitly runs the PostgreSQL-only
-ranking_at_fixture_time test with temporary shadow tables at 2026-12-17 01:00 UTC.
+shared CLI and REST selection on the real migrated schema with a current fixture timestamp.
 Run python3 scripts/m10_ingest.py for both transports, backpressure, event counts
 and recovery from a blocked partition. Run python3 scripts/m10_faults.py to
 exercise subscription refusal, 30 seconds without feed heartbeats, PostgreSQL
@@ -410,6 +412,9 @@ the published JSON Lines with python3 scripts/m10_report.py. Compare the
 [acceptance matrix](kraken-m10/acceptance.md) to the
 [validation notes](milestones/m10.md) before declaring completion.
 
-## M11 proposal
+## M11 implementation and remaining acceptance checks
 
-[CATALOG-01–20](catalog-m11/acceptance.md) supplement T01–T11 and K01–K16. Use isolated PostgreSQL and synthetic additional providers. The design has no execution results yet.
+[CATALOG-01–36](catalog-m11/acceptance.md) supplement T01–T11 and K01–K16.
+Preserve the M10 baseline and explicitly test the changed startup, authentication
+and registry behavior. Include failpoints, rollback, SQL isolation, both Compose
+variants, IDE profiles and HTTP/SDK/OpenAPI parity. See [local checks and remaining coverage](catalog-m11/runbook.md). The Rust catalog test requires a populated PostgreSQL fixture and is invoked by scripts/m11_smoke.py after the workspace suite.

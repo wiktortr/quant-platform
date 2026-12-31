@@ -1,5 +1,7 @@
 # Physical Storage Format — Layout v1
 
+> M11 runtime and verification status are documented in the [runbook](catalog-m11/runbook.md). Earlier milestone sections describe their original baseline.
+
 Storage layout version and binary format version are separate from
 the technical specification version v2.0.
 
@@ -567,6 +569,11 @@ Latest candle values remain memory-resident, with admission charged against
 the storage budget. Size the budget for recovery and staging as well as the
 steady state. Compaction retains a single latest snapshot per source and key.
 
-## M11 proposal
+## M11 implementation and remaining acceptance checks
 
-The [metadata migration](catalog-m11/migration.md) preserves existing MDSE UUIDs, scales and nanosecond boundaries. Segment contents, paths, CURRENT, committed_rows, recovery and durability remain unchanged. No catalog columns are added to MDSE.
+[ADR 0020](decisions/0020-m11-postgres-registry.md) replaces the metadata.toml
+registry after [verified import](catalog-m11/migration.md). An instance marker
+binds the data root to the SQL registry. A mismatch prevents opening the store.
+Keep layout.toml, coverage.toml, binary columns, paths, CURRENT, committed_rows,
+recovery and durability semantics. No UUID or scale columns are added to segments.
+Legacy metadata files only belong to the migration input and rollback copy.

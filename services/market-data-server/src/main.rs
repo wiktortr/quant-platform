@@ -1,3 +1,4 @@
+mod import;
 use std::{path::PathBuf, process::ExitCode};
 fn arguments() -> Result<Option<Option<PathBuf>>, &'static str> {
     let mut args = std::env::args_os().skip(1);
@@ -14,22 +15,28 @@ fn arguments() -> Result<Option<Option<PathBuf>>, &'static str> {
     Ok(Some(path))
 }
 fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let args: Vec<_> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    if args
+        .first()
+        .is_some_and(|v| v == std::path::Path::new("--import-m10"))
+    {
+        if !(2..=3).contains(&args.len()) {
+            return Err("--import-m10 SOURCE [NEW_ROOT]".into());
+        }
+        import::run(&args[1], args.get(2).map(PathBuf::as_path))?;
+        return Ok(());
+    }
     let Some(path) = arguments()? else {
         println!(
             "Usage: market-data-server [--config PATH]\nStart the bounded MDSE REST server; Ctrl-C/SIGTERM drains accepted writes."
         );
         return Ok(());
     };
+    if std::env::var_os("MARKET_API_TOKEN").is_some() {
+        eprintln!("M11 refuses legacy MARKET_API_TOKEN. Isolate HTTP before migrating.");
+        return Err("legacy auth".into());
+    }
     let config = market_data_server::Config::load(path.as_deref(), std::env::vars_os())?;
-    let raw_token = match std::env::var("MARKET_API_TOKEN") {
-        Ok(token) => Some(token),
-        Err(std::env::VarError::NotPresent) => None,
-        Err(_) => return Err("invalid bearer credential".into()),
-    };
-    let token = raw_token
-        .filter(|s| !s.is_empty())
-        .map(market_data_server::http::Bearer::new)
-        .transpose()?;
     let level = match config.logging.level.as_str() {
         "trace" => tracing::level_filters::LevelFilter::TRACE,
         "debug" => tracing::level_filters::LevelFilter::DEBUG,
@@ -58,7 +65,6 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .build()?;
     runtime.block_on(market_data_server::runtime::run(
         config,
-        token,
         market_data_server::runtime::signal(),
     ))
 }

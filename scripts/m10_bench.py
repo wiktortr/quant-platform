@@ -80,7 +80,7 @@ def engine(root, usage=None, endpoints=None):
             try:
                 call(base, "/health/ready")
                 break
-            except URLError:
+            except (URLError, AssertionError):
                 time.sleep(0.02)
         else:
             raise TimeoutError("engine")
@@ -301,7 +301,8 @@ def run(root, rev, pool):
 
 
 if __name__ == "__main__":
+    from m11_fixture import database
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         for mode in (0, 1):
-            with tempfile.TemporaryDirectory() as folder:
+            with database(), tempfile.TemporaryDirectory() as folder:
                 run(pathlib.Path(folder), mode, pool)

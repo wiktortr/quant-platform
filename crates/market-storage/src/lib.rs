@@ -26,7 +26,7 @@ pub mod segment;
 
 pub use config::*;
 pub use error::{Result, StorageError};
-pub use metadata::registry::{Registration, Registry};
+pub use metadata::registry::{Registration, Registry, RegistrySnapshot};
 
 pub use engine::{EngineConfig, EngineStats, StorageEngine};
 

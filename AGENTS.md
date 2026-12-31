@@ -8,10 +8,9 @@ High-performance specialized market data storage engine in Rust.
 Implemented baseline: MDSE v2, M1–M8 (Storage Engine MVP).
 M9 — MDSE v3 time candles implemented and verified locally. See docs/milestones/m9.md for validation status.
 
-Current implementation: M10 — Kraken integration. See docs/milestones/m10.md for verification status. Unified WebSocket is the only live API. Keep Spot live blocked until explicitly enabled by a later decision.
-
-Next milestone: M11 — multi-provider instrument catalog. Requirements only.
-ADR 0019 is proposed. Do not implement M11 or change live databases until approved.
+Current work: M11 — central registry and catalog. Follow ADR 0019–0022.
+See docs/milestones/m11.md and docs/catalog-m11/runbook.md for local verification and outstanding acceptance work. Keep the M10
+Unified-only rule and block Spot live. Test migrations on isolated copies only.
 
 ## Mandatory reading
 
@@ -30,30 +29,33 @@ Before modifying the repository, read:
 11. docs/milestones/m9.md
 12. docs/candles-v3/ (all contracts, acceptance cases and examples)
 13. For M10 and M11, docs/milestones/m10.md, docs/kraken-m10/ and accepted ADR 0018.
-14. For M11, docs/milestones/m11.md, docs/catalog-m11/ and docs/decisions/0019-m11-instrument-catalog.md.
+14. For M11, docs/milestones/m11.md, docs/catalog-m11/ and accepted ADR 0019, 0020, 0021 and 0022 in docs/decisions/.
 
 ## M11 design constraints
 
-- Keep metadata outside MDSE. Distinguish provider, venue, feed, instrument and listing. Preserve the existing MDSE UUID v7 as listing_id and immutable scales. Scope refreshes and transport aliases by feed.
+- Keep PostgreSQL outside market-storage. Distinguish provider, venue, feed, instrument and listing. Preserve the existing MDSE UUID v7 as listing_id and immutable scales. Scope refreshes and transport aliases by feed.
 - Classify assets with kind and optional sub_kind. USDT is crypto/stablecoin. Validate the pair in PostgreSQL. Test ranking exclusions and unknown or missing classifications explicitly.
 - Preserve nanosecond boundaries, manual decisions, history and independent live/sync intent. Never turn a blocked Spot selection into derivatives automatically.
-- Treat new instrument types as catalog metadata only. No new datasets, providers, public API or UI in M11. Keep current M10 commands and deployment instructions valid until cutover.
+- Treat new instrument types as catalog metadata only. No new datasets, provider integrations or UI. Implement only the approved REST scope with matching OpenAPI and Rust SDK. Retention mutations and per-instrument deletion remain gated by a separate decision.
+- For M11 use market-metadata for bounded PostgreSQL access. Preserve manual UUIDs without listings. The engine schema owns registry scales and candle settings. Keep layout, coverage, segment state and a store identity marker local.
+- Require PostgreSQL before server readiness. Use bounded, consistent RAM snapshots. No SQL in the market data path. Reconcile pending changes before acknowledging them. Known unaffected IDs keep working after connection loss.
+- M11 removes HTTP Bearer only in isolated deployments. Enforce loopback or explicitly isolated Compose networking. Retain database authentication, least privilege and input limits.
 
 Treat C01–C11 and T01–T11 as M9 scope. Distinguish proposed contracts
 from shipped behavior. Follow ADR 0016 for M9. Extend instrument metadata directly.
-Preserve existing authentication and defer new authorization work.
+Use isolated HTTP without Bearer in M11. ADR 0022 governs M11. Defer replacement token authorization.
 M10 implements provider synchronization outside the engine. Format upgrades remain future work. Examples are fixtures, not runtime defaults.
 
 ## Non-negotiable requirements
 
 - Rust stable and Cargo Workspace.
 - Single-node architecture.
-- Trades plus M9 trade-price time candles only. Keep exchange connectors and PostgreSQL outside MDSE. No separate aggregation service.
-- M10 implements two external services, market-kraken-live and market-kraken-sync. Only those services may use PostgreSQL for integration metadata, selection and synchronization progress. Never store market data in PostgreSQL.
+- Trades plus M9 trade-price time candles only. Keep exchange connectors outside MDSE and PostgreSQL outside market-storage. No separate aggregation service.
+- M10 implements two external services, market-kraken-live and market-kraken-sync. Through M10 only those services use PostgreSQL. M11 also allows market-data-server through market-metadata under ADR 0020–0022. Never store market data in PostgreSQL.
 - Keep the M10 ZeroMQ input separate from the M9 console output. Preserve M9 contracts and obtain approval for proposed public contract changes before implementation.
 - No WAL.
 - Instrument identity is UUID v7.
-- One local instrument registry with immutable scales and optional revisioned candle settings per UUID.
+- One authoritative registry with immutable scales and revisioned candle settings per UUID. Local metadata.toml through M10, PostgreSQL and a RAM snapshot in M11.
 - Prices and trade quantities are fixed-point i64. Use checked i128 candle volumes and deltas and u64 counts.
 - Keep direct and derived revisions independent. Effective selects one whole source per window.
 - Share deterministic live/replay aggregation in market-storage. Deduplicate for aggregation only.
@@ -78,7 +80,7 @@ M10 implements provider synchronization outside the engine. Format upgrades rema
 
 - Follow the roadmap and implement one milestone at a time.
 - Do not silently expand the project scope.
-- No Kafka, Redis or external databases beyond the M10 metadata exception.
+- No Kafka, Redis or external databases beyond the M10/M11 PostgreSQL metadata scope.
 - Do not replace the storage engine with an existing database.
 - Prefer straightforward Rust over speculative optimization.
 - Keep unsafe code isolated, minimal and documented.
@@ -99,13 +101,15 @@ M10 implements provider synchronization outside the engine. Format upgrades rema
 market-types must not depend on other internal crates.
 
 market-storage may depend on market-types but not on HTTP,
-Axum, ZeroMQ, exchange connectors or the server application.
+Axum, ZeroMQ, SQL drivers, market-metadata, exchange connectors or the server application.
 
 market-protocol contains transport-neutral API contracts.
 
 market-client provides the external client implementation.
 
-market-data-server composes the storage engine and transport.
+market-data-server composes the storage engine and transport. In M11 it owns
+registry changes and composes market-metadata. That crate may use market-types
+and must not depend on server, exchange or transport implementations.
 
 ## Quality gates
 
@@ -123,11 +127,11 @@ and measured comparisons against aggregation off.
 
 M10 additionally requires K01–K16, migration and restart checks, public feed validation, M9 regressions and the M10 benchmark report.
 
-M11 additionally requires CATALOG-01–20, M9/M10 regressions, migration and rollback rehearsals, both Compose setups, RustRover verification and the measured catalog benchmark matrix in docs/catalog-m11/acceptance.md.
+M11 additionally requires CATALOG-01–36, M9/M10 regressions with documented M11 changes to startup, registry and HTTP authentication, migration and rollback rehearsals, both Compose setups, RustRover verification and the measured catalog benchmark matrix in docs/catalog-m11/acceptance.md.
 
 ## Architecture changes
 
-Changes to these items require explicit approval:
+ADR 0019–0022 record the approved M11 scope. Further changes to these items require explicit approval:
 
 - Binary storage format.
 - Public API contracts.

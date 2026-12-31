@@ -1,5 +1,7 @@
 # Architecture
 
+> M11 runtime and verification status are documented in the [runbook](catalog-m11/runbook.md). Earlier milestone sections describe their original baseline.
+
 ## 1. System overview
 
     External client
@@ -439,6 +441,11 @@ The preceding write, ordering and partition rules describe trades.
 
 See the [M10 specification](decisions/0018-m10-kraken.md). See the [operator guide](kraken-m10/operations.md) for deployment and current limitations.
 
-## M11 proposal
+## M11 implementation and remaining acceptance checks
 
-[ADR 0019](decisions/0019-m11-instrument-catalog.md) separates the provider, venue, feed, economic instrument and listing. One listing owns one MDSE identity. The [catalog model](catalog-m11/schema.md) and its rebuildable search projection remain outside the engine.
+[ADR 0019–0022](milestones/m11.md) introduce a shared market-metadata crate.
+The server owns registry changes. Sync maintains catalog and synchronization
+state. Live reads its restricted view. UI clients use REST. PostgreSQL holds
+the four metadata schemas, while market-storage uses domain snapshots without
+database dependencies. See [component boundaries and reconciliation](catalog-m11/engine.md).
+SQL is required for server startup, never for individual trades or aggregation.

@@ -106,12 +106,11 @@ fn invalid_fields_units_and_resource_combinations_are_rejected() {
 }
 
 #[test]
-fn listener_policy_requires_token_or_explicit_opt_in() {
+fn listener_policy_requires_explicit_opt_in() {
     let input = "[server]\nhost = '0.0.0.0'";
     assert!(Config::from_toml(input, []).is_err());
     assert!(Config::from_toml(input, env(&[("MARKET_API_TOKEN", "")])).is_err());
-    let config = Config::from_toml(input, env(&[("MARKET_API_TOKEN", "test-secret")])).unwrap();
-    assert!(!format!("{config:?}").contains("test-secret"));
+    assert!(Config::from_toml(input, env(&[("MARKET_API_TOKEN", "test-secret")])).is_err());
     assert!(
         Config::from_toml(
             &format!("{input}\nallow_unauthenticated_non_loopback = true"),

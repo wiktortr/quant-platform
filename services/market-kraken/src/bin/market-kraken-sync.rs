@@ -14,6 +14,19 @@ fn main() -> Result<()> {
         catalog::migrate(&mut conn)?;
         match cmd {
             "migrate" => {}
+            "reindex" => {
+                let feed = arg(1)?.parse::<i32>()?;
+                println!("{}", market_metadata::api::rebuild(&mut conn, feed)?);
+            }
+            "search" => {
+                let mut q = market_metadata::api::Query::new();
+                for a in &args[1..] {
+                    let (k, v) = a.split_once('=').context("search key=value")?;
+                    q.insert(k.into(), v.into());
+                }
+                println!("{}", market_metadata::api::search(&mut conn, &q)?);
+            }
+            "job" => history::process_job(&mut conn, &c, &http)?,
             "catalog" => {
                 let mut failed = false;
                 for spot in [true, false] {
@@ -50,13 +63,12 @@ fn main() -> Result<()> {
                 }
             }
             "classify" => {
-                ensure!(
-                    conn.execute(
-                        "UPDATE assets SET kind=$2,ranking_id=$3 WHERE id=$1",
-                        &[&arg(1)?, &arg(2)?, &arg(3)?]
-                    )? == 1,
-                    "unknown asset"
-                )
+                let (kind, sub, key) = match arg(2)? {
+                    k @ ("stablecoin" | "wrapped" | "leveraged") => ("crypto", Some(k), arg(3)?),
+                    k if args.len() == 5 => (k, Some(arg(3)?), arg(4)?),
+                    k => (k, None, arg(3)?),
+                };
+                ensure!(conn.execute("UPDATE catalog.assets SET kind_id=(SELECT id FROM catalog.asset_kinds WHERE code=$2),sub_kind_id=(SELECT id FROM catalog.asset_sub_kinds WHERE code=$3),ranking_id=$4,revision=revision+1 WHERE (kraken_key=$1 OR id::text=$1) AND ($3::text IS NULL OR EXISTS(SELECT FROM catalog.asset_sub_kinds WHERE code=$3))",&[&arg(1)?,&kind,&sub,&key])?==1,"unknown asset or kind");
             }
             "preview" | "apply" => {
                 catalog::top(&mut conn, arg(1)?, arg(2)?.parse()?, cmd == "apply")?
@@ -146,7 +158,7 @@ fn main() -> Result<()> {
                 bail!("job timeout")
             }
             _ => bail!(
-                "expected serve, migrate, catalog, list, classify, preview, apply, bind, set, register, once or confirm"
+                "expected serve, migrate, catalog, job, search, reindex, list, classify, preview, apply, bind, set, register, once or confirm"
             ),
         }
         return Ok(());
@@ -175,7 +187,7 @@ fn main() -> Result<()> {
                     });
             }
             catalog::register(&mut conn, &c, &http)?;
-            let instruments = selected(&mut conn, false, c.max_active)?;
+            let mut instruments = selected(&mut conn, false, c.max_active)?;
             health
                 .desired
                 .store(instruments.len() as u64, Ordering::Relaxed);
@@ -184,12 +196,32 @@ fn main() -> Result<()> {
             if changed {
                 history_due = Instant::now()
             }
-            if Instant::now() >= history_due && pending.as_ref().is_none_or(|t| t.is_finished()) {
+            let scheduled=conn.query("SELECT p.id FROM instrument_policy p LEFT JOIN sync_progress s ON s.id=p.id AND s.dataset='trades'
+                WHERE p.sync_interval_seconds IS NOT NULL AND p.sync_enabled AND (s.attempted_at IS NULL OR s.attempted_at+make_interval(secs=>p.sync_interval_seconds)<=now())
+                ORDER BY p.priority DESC,p.id LIMIT $1",&[&(c.max_active as i64)])?.into_iter().map(|r|r.get::<_,String>(0)).collect::<std::collections::BTreeSet<_>>();
+            let global_due = Instant::now() >= history_due;
+            let periodic = global_due || !scheduled.is_empty();
+            if !changed {
+                let custom=conn.query("SELECT id FROM instrument_policy WHERE sync_interval_seconds IS NOT NULL AND sync_enabled ORDER BY priority DESC,id LIMIT $1",&[&(c.max_active as i64)])?.into_iter().map(|r|r.get::<_,String>(0)).collect::<std::collections::BTreeSet<_>>();
+                instruments.retain(|i| {
+                    scheduled.contains(&i.id) || (global_due && !custom.contains(&i.id))
+                });
+            }
+            let queued:bool=conn.query_one("SELECT EXISTS(SELECT FROM system.sync_jobs WHERE state='queued' OR (state IN ('running','cancel_requested') AND lease_until<now()))",&[])?.get(0);
+            if (periodic || queued) && pending.as_ref().is_none_or(|t| t.is_finished()) {
                 let h = health.clone();
                 let config = c.clone();
                 let client = http.clone();
                 let stopping = stop.clone();
                 pending = Some(std::thread::spawn(move || {
+                    if let Err(e) =
+                        db(false).and_then(|mut db| history::process_job(&mut db, &config, &client))
+                    {
+                        eprintln!("job: {e}");
+                    }
+                    if !periodic {
+                        return;
+                    }
                     for i in instruments {
                         if stopping.load(Ordering::Acquire) {
                             break;
@@ -209,7 +241,9 @@ fn main() -> Result<()> {
                         h.active.store(0, Ordering::Release);
                     }
                 }));
-                history_due = Instant::now() + Duration::from_secs(c.history_seconds);
+                if global_due {
+                    history_due = Instant::now() + Duration::from_secs(c.history_seconds);
+                }
             }
             let gaps = conn.query_one(
                 "SELECT count(*),coalesce(min(from_ns),0) FROM sync_gaps WHERE status='pending'",

@@ -1,5 +1,7 @@
 # ADR 0015 — Single-owner non-root deployment
 
+> M11 changes HTTP access and deployment isolation under [ADR 0022](0022-m11-rest-access.md). Earlier releases retain this decision.
+
 Status: Accepted (implementation of prescribed M8 scope)
 Date: 2026-12-23
 

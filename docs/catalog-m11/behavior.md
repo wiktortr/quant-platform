@@ -1,6 +1,6 @@
 # M11 — Reguły katalogu i wyszukiwania
 
-Projekt [M11](../milestones/m11.md) dla [modelu metadanych](schema.md). Obowiązują zasady M10 poza opisanymi zmianami.
+Wymagania [M11](../milestones/m11.md) dla [modelu metadanych](schema.md). Obowiązują zasady M10 poza opisanymi zmianami.
 
 ## B01. Publikacja katalogu
 
@@ -15,7 +15,7 @@ Dla pola prezentacyjnego kolejność to ręczna korekta, sprawdzona nazwa katalo
 CLI sync zachowuje list, classify, preview, apply, set, bind, register, once i confirm. Operacje na dawnym UUID wskazują listing. Klasyfikacja obsługuje jawne kind, opcjonalny sub_kind i klucz rankingu. Starsze argumenty mapujemy według [reguł migracji](migration.md). Niejednoznaczny kod aktywa wymaga UUID. Korekta klasyfikacji unieważnia stary podgląd wyboru. Nie zmienia aktywnych flag samoczynnie.
 
 1. Profil TOP 10 jest przypisany do Kraken Spot/USD. Zachowujemy format CSV, limit 1 MiB, jeden czas UTC i źródło, dodatnie pozycje, wiek od 0 do 24 h i jawne zastosowanie. Sortujemy po pozycji i identyfikatorze wejścia. Pomijamy duplikaty również po kanonicznym UUID aktywa.
-2. Wymagamy potwierdzonego kind crypto. Domyślne wykluczenia to stablecoin, wrapped i leveraged zgodnie z M10. Proponujemy opcjonalne wykluczenie liquid_staking w profilu. Lista przyjmuje wyłącznie znane podtypy crypto. Nieznany rodzaj odpada. Dla zatwierdzonego crypto z NULL podtypu zachowujemy kwalifikację M10 i sygnalizujemy brak szczegółu w podglądzie. Warunek musi jawnie obsługiwać NULL. USDT i USDC z podtypem stablecoin odpadają w ustawieniach domyślnych.
+2. Wymagamy potwierdzonego kind crypto. Domyślne wykluczenia to stablecoin, wrapped i leveraged zgodnie z M10. Profil dopuszcza opcjonalne wykluczenie liquid_staking w profilu. Lista przyjmuje wyłącznie znane podtypy crypto. Nieznany rodzaj odpada. Dla zatwierdzonego crypto z NULL podtypu zachowujemy kwalifikację M10 i sygnalizujemy brak szczegółu w podglądzie. Warunek musi jawnie obsługiwać NULL. USDT i USDC z podtypem stablecoin odpadają w ustawieniach domyślnych.
 3. Dla każdego aktywa wymagamy dokładnie jednej dostępnej pary USD w tym feedzie, bez konfliktu i z obsługą historii. Zapisujemy przyczyny pominięcia i dobieramy kolejne aktywa do dziesięciu. Brak dziesiątej pary, konflikt z ręcznym wyborem lub zmiana rewizji blokują całość.
 4. Preview pokazuje dodania, wyłączenia, blokady, przyczyny i rewizję bez zapisu. Apply ponownie sprawdza dane i zgodność wyniku z podglądem, jeżeli go dostarczono. Pod blokadą aktualizuje tylko objęte profilem polityki oraz audyt i rewizję w jednej transakcji. Powtórzenie bez zmian nie tworzy wersji. Inne feedy i jawnie wybrane pochodne pozostają bez zmian.
 5. Obie intencje wybranych par są włączone. Spot live pozostaje zablokowany bez zastępowania kontraktem. Ręczne set konkretnego listingu zachowuje niezależne flagi, ochronę i sprawdzenie oczekiwanej rewizji. Zmiany zaczynają obowiązywać w ciągu dwóch cykli odczytu przy dostępnych zależnościach.
@@ -30,7 +30,7 @@ Wymagane są aktywny dostawca i feed, zgodność możliwości feedu i listingu, 
 
 ## B04. Wyszukiwanie dla przyszłego UI
 
-Wewnętrzne zapytanie parametryzowane i polecenie search w sync mają wspólną semantykę. Bez nowej usługi i publicznego REST.
+GET /api/v1/catalog/search i polecenie search w sync korzystają z identycznego parametryzowanego zapytania market-metadata. [API](api.md) określa nazwy filtrów i format odpowiedzi.
 
 | Element | Kontrakt |
 |---|---|
@@ -45,3 +45,12 @@ Wewnętrzne zapytanie parametryzowane i polecenie search w sync mają wspólną 
 - Kolejność trafień to dokładny identyfikator, symbol, alias, prefiks symbolu, prefiks nazwy, wszystkie słowa, fragment nazwy, podobieństwo i opis. Trafienie wieloma drogami zachowuje najlepszą kategorię. Jeden lub dwa znaki dopuszczają tylko dopasowanie dokładne i prefiks. Wielowyrazowe zapytania uwzględniają typ, bazę i stronę opcji.
 - PostgreSQL z pg_trgm i unaccent. B-tree dla kluczy, prefiksów i filtrów, GIN dla tablic, trójgramów i tsvector. Normalizacja przy budowie projekcji. Ograniczony czas zapytania i liczba kandydatów wyszukiwania przybliżonego. Dokładne trafienia nie mogą zginąć przez wcześniejszy limit.
 - Zmiana aliasu, identyfikatora, nazwy, klasy lub statusu odświeża powiązane wyniki i wersję. Pełna odbudowa partiami do osobnej generacji z kontrolą zmian współbieżnych. Publikacja po porównaniu liczby i zbioru ID oraz wersji. Awaria zachowuje poprzednią generację. Wyniki nie mogą ujawniać sekretów.
+
+## B05. Zlecenia synchronizacji
+
+Serwer i CLI współdzielą walidację, rewizje i transakcje. Serwer umieszcza polecenie w system.sync_jobs. Sync pobiera wyłącznie zadania własnego feedu w ograniczonych partiach. Obowiązują limity równoległości, kolejki, prób, czasu i rozmiaru zlecenia. Przekroczenie limitu odrzuca zlecenie przed zapisem. Nie wolno przyjmować dowolnego URL ani SQL.
+
+- Dozwolony przebieg to queued → running → succeeded lub failed. Anulowanie queued daje cancelled. Dla running zapisujemy cancel_requested i zatrzymujemy kolejne strony po rozliczeniu już wysłanej partii. Stan końcowy jest nieodwracalny.
+- Przejęcie pod blokadą nadaje dzierżawę i zwiększa jej numer. Tylko aktualny właściciel z aktualnym numerem przedłuża dzierżawę, przesuwa kursor i kończy pracę. Po wygaśnięciu przejąć od ostatniej zweryfikowanej granicy. Ponownie dostarczone wykonania podlegają deduplikacji M10.
+- Zadania okresowe i ręczne korzystają z jednej blokady dla danego listingu i zbioru. Przed każdą stroną sprawdzić politykę i anulowanie. Zmiana wyłączająca pobieranie zatrzymuje nowe żądania. Nie przyznawać complete bez dowodu. Awaria DB nie zezwala na dalsze niekontrolowane pobieranie.
+- Utrzymywać historię wyników i licznik prób z ograniczoną diagnostyką. Nie logować treści stron ani sekretów. Widok polityki, metryki live i postęp historii opisują różne stany.

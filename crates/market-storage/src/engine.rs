@@ -215,6 +215,15 @@ impl StorageEngine {
         candles: candles::CandleConfig,
         clock: Option<Arc<dyn Fn() -> i64 + Send + Sync>>,
     ) -> Result<Self> {
+        Self::open_registry(config, options, candles, clock, None)
+    }
+    pub fn open_registry(
+        config: EngineConfig,
+        options: MaintenanceConfig,
+        candles: candles::CandleConfig,
+        clock: Option<Arc<dyn Fn() -> i64 + Send + Sync>>,
+        snapshot: Option<crate::RegistrySnapshot>,
+    ) -> Result<Self> {
         if candles.max_intervals_per_instrument == 0
             || candles.max_pending_rebuilds == 0
             || candles.close_tick.get() == 0
@@ -303,10 +312,11 @@ impl StorageEngine {
         let workspace_bytes = config.workspace_bytes()?;
         let workspace = maintenance.reserve(workspace_bytes)?;
         let fixed_permit = budget.reserve(fixed)?;
-        let registry = Registry::open(
+        let registry = Registry::open_snapshot(
             &config.storage.data_dir,
             i64::try_from(config.trades.partitioning.interval.get())
                 .map_err(|_| StorageError::Overflow)?,
+            snapshot,
         )?;
         recovery::startup(
             &registry,

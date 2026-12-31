@@ -11,11 +11,13 @@ Hosted CI execution and production capacity certification are not claimed.
 [Final M1–M8 verification](docs/reports/final-verification-2026-12-23.md) records
 follow-up fixes and fresh cross-platform checks.
 
-## M11 catalog design
+## M11 — central metadata and instrument catalog
 
-[Proposed milestone](docs/milestones/m11.md) · [ADR 0019](docs/decisions/0019-m11-instrument-catalog.md) · [Metadata dictionary](docs/catalog-m11/schema.md) · [Search and selection](docs/catalog-m11/behavior.md)
+[Accepted requirements](docs/milestones/m11.md) · [ADR 0019](docs/decisions/0019-m11-instrument-catalog.md) · [Metadata dictionary](docs/catalog-m11/schema.md) · [Search and selection](docs/catalog-m11/behavior.md)
 
-M11 is a specification awaiting approval. The current Kraken services still use the M10 database and configuration.
+[PostgreSQL registry](docs/decisions/0020-m11-postgres-registry.md) · [RAM and recovery](docs/decisions/0021-m11-registry-consistency.md) · [REST access](docs/decisions/0022-m11-rest-access.md) · [API contract](docs/catalog-m11/api.md)
+
+The server requires PostgreSQL for bootstrap and configuration. **HTTP has no authentication, including administrative writes.** Keep it isolated. The original data directory and a matching database backup are required for rollback. See [M11 setup and verification](docs/catalog-m11/runbook.md).
 
 ## M9 time candles
 
@@ -23,8 +25,7 @@ M11 is a specification awaiting approval. The current Kraken services still use 
 trades and live per-instrument aggregation visible through REST before flush.
 The [v3 requirements](docs/candles-v3/README.md) include source selection,
 quality, revisions and recovery. [ADR 0016](docs/decisions/0016-m9-time-candles.md) assumes an empty root on
-first deployment and an updated client. Format upgrades and periodic provider
-synchronization belong to separate future tools.
+first deployment and an updated client. Format upgrades remain future work. The separate market-kraken-sync service handles Kraken history and catalog updates.
 
 The server sends [ZeroMQ messages](docs/candles-v3/events.md) for accepted
 trades, direct imports and every open or closed aggregate update. A separate
@@ -112,14 +113,16 @@ Run from the repository root:
 
 ```sh
 cargo build --workspace --release --locked
-cargo run -p market-data-server -- --config configs/default.toml
+python3 scripts/rustrover_dev.py
+. infrastructure/compose/.env.m11.dev
+export MDSE_DATABASE_URL="postgresql://mdse_engine:${ENGINE_PASSWORD}@127.0.0.1:${METADATA_PORT}/metadata"
+cargo run -p market-data-server -- --config configs/development.toml
 ```
 
 The server opens the storage engine and serves REST until Ctrl-C/SIGTERM, then
 drains accepted work and shuts down. Startup/shutdown failures exit nonzero with
-generic messages. Set `MARKET_API_TOKEN` to protect API, inspection and metrics;
-health endpoints expose public generic status. Non-loopback policy is validated.
-See [runtime bounds, auth and shutdown](docs/m6-rest.md).
+generic messages. Never expose the listener to untrusted clients.
+See [runtime bounds and shutdown](docs/m6-rest.md).
 
 Configuration selection: `--config PATH`, then `MARKET_CONFIG_PATH`,
 then `configs/default.toml`. The selected file must exist. Its values
@@ -144,7 +147,7 @@ The binary does not load .env files automatically.
   pinned RAM/disk snapshots and read-only mmap. M5 adds background Zstd and retention.
 - `market-protocol`: v1 registration/trade/error contracts and exact decimal strings.
 - `market-client`: bounded async REST client, typed trade paging and inspection.
-- `market-data-server`: configuration, REST/lifecycle, authentication, health and metrics.
+- `market-data-server`: configuration, REST/lifecycle, registry, health and metrics.
 - `market-bench`: deterministic bounded workload generator, direct storage/REST
   measurements, reference validation and machine-readable results.
 
@@ -218,7 +221,7 @@ python3 scripts/m6_smoke.py
 ```
 
 This checks a real CLI listener, 23 HTTP responses and SIGTERM using only a
-temporary root and isolated test token. See [M6](docs/m6-rest.md) for client,
+temporary root and isolated PostgreSQL. See [M6](docs/m6-rest.md) for client,
 OpenAPI/schema validation and integer/pagination/error semantics. Tests and
 coverage require localhost TCP access.
 
@@ -235,9 +238,17 @@ Docker Engine and Compose must be running. From the repository root:
 # Generate once for a fresh deployment. Keep the values for subsequent starts.
 export SYNC_PASSWORD="$(openssl rand -hex 24)"
 export LIVE_PASSWORD="$(openssl rand -hex 24)"
-export MARKET_API_TOKEN="$(openssl rand -hex 32)"
+export ENGINE_PASSWORD="$(openssl rand -hex 32)"
 docker compose -f infrastructure/compose/compose.yaml up --build -d --wait
 curl --fail http://127.0.0.1:8080/health/ready
+```
+
+```shell
+docker compose \
+  -p mdse-dev \
+  --env-file .env \
+  -f infrastructure/compose/compose.dev.yaml \
+  up -d
 ```
 
 The full stack starts MDSE, the console, Kraken sync, Kraken live and private PostgreSQL.
@@ -253,11 +264,11 @@ docker compose -f infrastructure/compose/compose.yaml stop
 docker compose -f infrastructure/compose/compose.yaml up -d --no-build --force-recreate --wait
 ```
 
-For [manual application testing](docs/kraken-m10/operations.md#dev) use a separate pair of dev passwords.
+For [manual application testing](docs/kraken-m10/operations.md#dev) use three separate dev passwords.
 The dev project starts only PostgreSQL with the metadata schema on localhost.
 
 ```sh
-docker compose -f infrastructure/compose/compose.dev.yaml up -d --wait
+python3 scripts/rustrover_dev.py
 ```
 
 For local development with historical-data retention disabled:

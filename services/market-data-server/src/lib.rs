@@ -123,7 +123,6 @@ impl Config {
     }
 
     /// Merge defaults, partial TOML, then MARKET__ overrides; unknown keys fail.
-    /// The bearer token is consulted only for listener policy and is never retained or printed.
     pub fn from_toml(
         text: &str,
         environment: impl IntoIterator<Item = (OsString, OsString)>,
@@ -133,11 +132,12 @@ impl Config {
         }
         let mut value: toml::Value = toml::from_str(DEFAULTS)?;
         merge(&mut value, toml::from_str(text)?);
-        let mut token_present = false;
+
         for (key, raw) in environment {
             if key == "MARKET_API_TOKEN" {
-                token_present = !raw.is_empty();
-                continue;
+                return Err(invalid(
+                    "remove legacy MARKET_API_TOKEN after isolating HTTP",
+                ));
             }
             let Some(key) = key.to_str() else {
                 continue;
@@ -169,11 +169,11 @@ impl Config {
             };
         }
         let config: Self = value.try_into()?;
-        config.validate(token_present)?;
+        config.validate()?;
         Ok(config)
     }
 
-    pub fn validate(&self, token_present: bool) -> Result<(), BootstrapError> {
+    pub fn validate(&self) -> Result<(), BootstrapError> {
         if !self.ingest.valid() {
             return Err(invalid("invalid ingest settings"));
         }
@@ -213,9 +213,9 @@ impl Config {
             .host
             .parse()
             .map_err(|_| invalid("server.host must be an IP address"))?;
-        if !host.is_loopback() && !token_present && !server.allow_unauthenticated_non_loopback {
+        if !host.is_loopback() && !server.allow_unauthenticated_non_loopback {
             return Err(invalid(
-                "non-loopback binding requires MARKET_API_TOKEN or explicit isolated-network configuration",
+                "non-loopback binding requires explicit isolated-network configuration",
             ));
         }
         if server.port == 0 || server.port > u16::MAX as u64 {
@@ -373,13 +373,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn deployment_example_requires_token_and_preserves_safe_listener_policy() {
+    fn deployment_example_requires_isolation_and_preserves_safe_listener_policy() {
         let text = include_str!("../../../configs/production.toml");
         assert!(Config::from_toml(text, []).is_err());
-        let environment = [("MARKET_API_TOKEN".into(), "example-test-token".into())];
+        let environment = [(
+            "MARKET__SERVER__ALLOW_UNAUTHENTICATED_NON_LOOPBACK".into(),
+            "true".into(),
+        )];
         let config = Config::from_toml(text, environment).unwrap();
         assert_eq!(config.server.host, "0.0.0.0");
-        assert!(!config.server.allow_unauthenticated_non_loopback);
+        assert!(config.server.allow_unauthenticated_non_loopback);
         assert_eq!(config.storage.data_dir, "/var/lib/mdse");
         assert!(config.storage.sync_on_flush && config.storage.sync_on_seal);
         assert_eq!(config.storage.shutdown_timeout.get(), 30_000_000_000);

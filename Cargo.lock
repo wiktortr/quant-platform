@@ -951,6 +951,7 @@ dependencies = [
 name = "market-data-server"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "axum",
  "bytes",
  "http-body",
@@ -958,6 +959,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "market-client",
+ "market-metadata",
  "market-protocol",
  "market-storage",
  "market-types",
@@ -993,6 +995,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "csv",
+ "market-metadata",
  "market-protocol",
  "market-types",
  "postgres",
@@ -1004,6 +1007,22 @@ dependencies = [
  "tungstenite",
  "uuid",
  "zmq",
+]
+
+[[package]]
+name = "market-metadata"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "csv",
+ "market-types",
+ "postgres",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml",
+ "uuid",
 ]
 
 [[package]]

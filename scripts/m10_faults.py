@@ -55,7 +55,8 @@ def check(db, folder):
         )
 
     until(ready)
-    sql("CREATE ROLE mdse_live LOGIN PASSWORD 'reader'")
+    from m11_fixture import connect_fixture
+    connect_fixture(db, reader=True)
     sessions = []
     delivered = threading.Event()
 

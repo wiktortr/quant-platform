@@ -26,23 +26,8 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use subtle::ConstantTimeEq;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
-#[derive(Clone)]
-pub struct Bearer(Vec<u8>);
-impl std::fmt::Debug for Bearer {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Bearer([REDACTED])")
-    }
-}
-impl Bearer {
-    pub fn new(token: String) -> Result<Self, &'static str> {
-        if token.is_empty() || token.len() > 4096 || !token.bytes().all(|b| b.is_ascii_graphic()) {
-            return Err("invalid bearer credential");
-        }
-        Ok(Self(format!("Bearer {token}").into_bytes()))
-    }
-}
+pub(crate) mod metadata;
 #[derive(Default)]
 struct Metrics {
     requests: AtomicU64,
@@ -58,7 +43,7 @@ pub(crate) struct AppState {
     rebuild: Arc<Semaphore>,
     pub(crate) engine: StorageEngine,
     pub(crate) config: Config,
-    token: Option<Bearer>,
+    metadata: Option<metadata::Control>,
     requests: Arc<Semaphore>,
     queries: Arc<Semaphore>,
     flush: Arc<Semaphore>,
@@ -90,13 +75,17 @@ impl AsRef<[u8]> for LeasedBytes {
 #[derive(Debug)]
 pub(crate) struct Failure {
     status: StatusCode,
-    body: ErrorResponse,
+    body: Box<ErrorResponse>,
 }
 impl Failure {
     fn new(status: StatusCode, code: &str, message: &str) -> Self {
         Self {
             status,
-            body: ErrorResponse::new(code, message, matches!(status.as_u16(), 429 | 503 | 507)),
+            body: Box::new(ErrorResponse::new(
+                code,
+                message,
+                matches!(status.as_u16(), 429 | 503 | 507),
+            )),
         }
     }
     fn invalid(code: &str) -> Self {
@@ -192,9 +181,9 @@ impl Application {
     /// Call on a blocking worker: initialization validates/reconstructs local files.
     pub fn open(
         config: Config,
-        token: Option<Bearer>,
+        central: Option<market_metadata::Pool>,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
-        config.validate(token.is_some())?;
+        config.validate()?;
         if config.server.max_request_bytes < 256 || config.server.max_response_bytes < 1024 {
             return Err("HTTP byte limits cannot fit a request/error envelope".into());
         }
@@ -203,7 +192,14 @@ impl Application {
         if count > Semaphore::MAX_PERMITS || queries > Semaphore::MAX_PERMITS {
             return Err("HTTP concurrency exceeds semaphore bounds".into());
         }
-        let engine = StorageEngine::open_with_candles(
+        let (metadata, snapshot) = match central {
+            Some(pool) => {
+                let (control, snapshot) = metadata::Control::bootstrap(pool, &config)?;
+                (Some(control), Some(snapshot))
+            }
+            None => (None, None),
+        };
+        let engine = StorageEngine::open_registry(
             EngineConfig {
                 storage: config.storage.clone(),
                 trades: config.datasets.trades.clone(),
@@ -213,6 +209,7 @@ impl Application {
             config.maintenance.clone(),
             config.datasets.candles.clone(),
             None,
+            snapshot,
         )?;
         let network = engine.reserve_memory(
             count
@@ -230,13 +227,16 @@ impl Application {
             .and_then(|n| n.checked_add(8192))
             .ok_or("HTTP memory overflow")?;
         drop(engine.reserve_memory(probe)?);
+        if let Some(control) = &metadata {
+            control.finish_start(&engine)?;
+        }
         Ok(Self {
             state: Arc::new(AppState {
                 jobs: Default::default(),
                 rebuild: Arc::new(Semaphore::new(config.datasets.candles.rebuild_workers)),
                 engine,
                 config,
-                token,
+                metadata,
                 requests: Arc::new(Semaphore::new(count)),
                 queries: Arc::new(Semaphore::new(queries)),
                 flush: Arc::new(Semaphore::new(1)),
@@ -322,23 +322,31 @@ async fn dispatch(State(state): State<Arc<AppState>>, request: Request) -> Respo
     response
 }
 async fn admit(state: Arc<AppState>, request: Request) -> Result<Response, Failure> {
-    let path = request.uri().path();
-    if path != "/health/live"
-        && path != "/health/ready"
-        && let Some(token) = &state.token
-    {
-        let supplied = request
-            .headers()
-            .get(header::AUTHORIZATION)
-            .map(|h| h.as_bytes())
-            .unwrap_or_default();
-        if !bool::from(token.0.as_slice().ct_eq(supplied)) {
+    if let Some(host) = request.headers().get(header::HOST) {
+        let authority = host
+            .to_str()
+            .ok()
+            .and_then(|v| v.parse::<axum::http::uri::Authority>().ok())
+            .ok_or_else(|| Failure::invalid("INVALID_HOST"))?;
+        if !matches!(
+            authority.host(),
+            "localhost" | "127.0.0.1" | "[::1]" | "market-data-server"
+        ) && authority.host() != state.config.server.host
+        {
             return Err(Failure::new(
-                StatusCode::UNAUTHORIZED,
-                "UNAUTHORIZED",
-                "Bearer credential required",
+                StatusCode::FORBIDDEN,
+                "INVALID_HOST",
+                "Host not allowed",
             ));
         }
+    }
+    if request.method() != axum::http::Method::GET && request.headers().contains_key(header::ORIGIN)
+    {
+        return Err(Failure::new(
+            StatusCode::FORBIDDEN,
+            "INVALID_ORIGIN",
+            "Browser writes disabled",
+        ));
     }
     if request.uri().to_string().len() > 8192 {
         return Err(Failure::invalid("INVALID_REQUEST"));
@@ -384,7 +392,7 @@ async fn admit(state: Arc<AppState>, request: Request) -> Result<Response, Failu
         let (parts, body) = request.into_parts();
         if matches!(
             parts.method,
-            axum::http::Method::POST | axum::http::Method::PUT
+            axum::http::Method::POST | axum::http::Method::PUT | axum::http::Method::PATCH
         ) && parts.headers.get(header::CONTENT_TYPE).is_none_or(|h| {
             h.to_str()
                 .ok()
@@ -437,7 +445,11 @@ async fn admit(state: Arc<AppState>, request: Request) -> Result<Response, Failu
                 parts.uri.query(),
                 parts
                     .headers
-                    .get(header::IF_MATCH)
+                    .get(if parts.uri.path() == "/api/v1/sync/jobs" {
+                        "idempotency-key"
+                    } else {
+                        "if-match"
+                    })
                     .and_then(|v| v.to_str().ok()),
                 &bytes,
             )
@@ -486,6 +498,21 @@ fn handle(
     tag: Option<&str>,
     body: &[u8],
 ) -> Result<Response, Failure> {
+    if let Some(control) = &state.metadata
+        && let Some(result) = control.route(state, &guard, method, path, raw, tag, body)
+    {
+        return result;
+    }
+    let _read = if method == "GET"
+        && let Some(uid) = path
+            .strip_prefix("/api/v1/trades/")
+            .or_else(|| path.strip_prefix("/api/v1/candles/"))
+        && !uid.contains('/')
+    {
+        metadata::access(state, id(uid)?, false)?
+    } else {
+        None
+    };
     if path.starts_with("/api/v1/")
         && (path.split('/').any(|p| p == "candles") || path.ends_with("/coverage"))
     {
@@ -607,11 +634,15 @@ fn handle(
                         },
                     )
                 })?;
-            let registration = match settings {
-                Some(cfg) => state.engine.register_with_candles(metadata, cfg)?,
-                None => state.engine.register_instrument(metadata)?,
+            let registration = if let Some(control) = &state.metadata {
+                control.register(state, metadata, settings)?
+            } else {
+                match settings {
+                    Some(cfg) => state.engine.register_with_candles(metadata, cfg)?,
+                    None => state.engine.register_instrument(metadata)?,
+                }
             };
-            encoded(
+            let mut response = encoded(
                 state,
                 guard,
                 if registration == Registration::Created {
@@ -620,7 +651,16 @@ fn handle(
                     StatusCode::OK
                 },
                 &command,
-            )
+            )?;
+            if registration == Registration::Created {
+                response.headers_mut().insert(
+                    header::LOCATION,
+                    format!("/api/v1/instruments/{}", command.uuid)
+                        .parse()
+                        .map_err(|_| Failure::unavailable())?,
+                );
+            }
+            Ok(response)
         }
         ("GET", ["instruments", uuid]) => candles::detail(state, guard, uuid),
         ("POST", ["ingest", "trades"]) => {
@@ -664,6 +704,7 @@ fn handle(
 fn write(state: &AppState, guard: Arc<Guard>, body: &[u8]) -> Result<Response, Failure> {
     let command: WriteTrades = json_body(body)?;
     let id = id(&command.instrument_id)?;
+    let _access = metadata::access(state, id, true)?;
     let total = command.trades.len();
     if total > state.config.server.max_batch_rows as usize {
         return Err(Failure::new(
@@ -1164,6 +1205,9 @@ fn metrics(state: &AppState, guard: Arc<Guard>) -> Result<Response, Failure> {
         stats.retired_generations
     );
     text.push_str(&state.events.render());
+    if let Some(ctrl) = &state.metadata {
+        text.push_str(&ctrl.metrics());
+    }
     for (bucket, bound) in m.buckets.iter().zip(["0.001", "0.01", "0.1", "1", "+Inf"]) {
         text.push_str(&format!(
             "mdse_request_duration_seconds_bucket{{le=\"{bound}\"}} {}\n",
@@ -1188,15 +1232,6 @@ fn metrics(state: &AppState, guard: Arc<Guard>) -> Result<Response, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn bearer_is_bounded_and_debug_redacted() {
-        assert!(Bearer::new("".into()).is_err());
-        assert!(Bearer::new("bad token".into()).is_err());
-        assert!(Bearer::new("x".repeat(4097)).is_err());
-        assert!(
-            !format!("{:?}", Bearer::new("test-secret".into()).unwrap()).contains("test-secret")
-        );
-    }
     #[test]
     fn storage_errors_are_sanitized_and_mapped() {
         for (error, status) in [
@@ -1261,8 +1296,7 @@ enabled=false
         )
         .unwrap();
         config.storage.data_dir = root.path().to_str().unwrap().into();
-        let app =
-            Application::open(config, Some(Bearer::new("test-token".into()).unwrap())).unwrap();
+        let app = Application::open(config, None).unwrap();
         (root, app)
     }
     async fn call(
@@ -1270,16 +1304,14 @@ enabled=false
         method: &str,
         path: &str,
         body: Value,
-        auth: bool,
+        _auth: bool,
     ) -> (u16, Value) {
         use tower::ServiceExt;
         let mut request = axum::http::Request::builder()
             .method(method)
             .uri(path)
             .header(header::CONTENT_TYPE, "application/json");
-        if auth {
-            request = request.header(header::AUTHORIZATION, "Bearer test-token");
-        }
+
         let bytes = if method == "POST" {
             serde_json::to_vec(&body).unwrap()
         } else {
@@ -1316,7 +1348,7 @@ enabled=false
             call(&router, "GET", "/api/v1/storage/stats", Value::Null, false)
                 .await
                 .0,
-            401
+            200
         );
         assert_eq!(
             call(&router, "POST", "/api/v1/instruments", registration(), true)
@@ -1461,7 +1493,6 @@ enabled=false
                 axum::http::Request::builder()
                     .method("POST")
                     .uri("/api/v1/trades")
-                    .header(header::AUTHORIZATION, "Bearer test-token")
                     .header(header::CONTENT_TYPE, "application/json")
                     .header(header::CONTENT_LENGTH, 65537)
                     .body(Body::empty())
@@ -1579,7 +1610,6 @@ enabled=false
             .oneshot(
                 axum::http::Request::builder()
                     .uri("/metrics")
-                    .header(header::AUTHORIZATION, "Bearer test-token")
                     .body(Body::empty())
                     .unwrap(),
             )
@@ -1724,7 +1754,17 @@ enabled=false
             }
         }
         walk(&document, &document);
-        assert_eq!(document["paths"].as_object().unwrap().len(), 28);
+        assert_eq!(document["paths"].as_object().unwrap().len(), 70);
+        assert!(document.get("security").is_none());
+        assert!(document["components"].get("securitySchemes").is_none());
+        for (resource, method) in [
+            ("catalog/search", "get"),
+            ("instruments/{uuid}/settings", "put"),
+            ("sync/jobs", "post"),
+            ("collection/selections/apply", "post"),
+        ] {
+            assert!(document["paths"][format!("/api/v1/{resource}")][method].is_object());
+        }
         assert!(document["paths"]["/api/v1/ingest/trades"]["post"].is_object());
         assert!(document["paths"]["/api/v1/storage/ingest/stats"]["get"].is_object());
         assert!(document["paths"]["/api/v1/instruments"]["post"].is_object());
@@ -1758,7 +1798,6 @@ enabled=false
                 axum::http::Request::builder()
                     .method("POST")
                     .uri("/api/v1/trades")
-                    .header(header::AUTHORIZATION, "Bearer test-token")
                     .header(header::CONTENT_TYPE, "application/json")
                     .header(header::CONTENT_LENGTH, 16)
                     .body(Body::new(Pending))

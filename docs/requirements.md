@@ -1,5 +1,7 @@
 # Market Data Storage Engine — Requirements v3 over v2.0
 
+> M11 runtime and verification status are documented in the [runbook](catalog-m11/runbook.md). Earlier milestone sections describe their original baseline.
+
 ## 1. Normative language
 
 MUST: mandatory acceptance requirement.
@@ -71,13 +73,16 @@ services, a PostgreSQL metadata catalog and a dedicated MDSE provider input.
 Only these specific M9 exclusions change for M10. The engine retains local
 metadata, the existing segment format and the original REST write semantics.
 
-### M11 catalog proposal
+### M11 implementation and remaining acceptance checks
 
-[Detailed requirements](milestones/m11.md) extend the M10 metadata catalog.
-[ADR 0019](decisions/0019-m11-instrument-catalog.md) awaits approval. Asset kind
+[Ten stages and ADR 0019–0022](milestones/m11.md) extend M10. The metadata
+database owns catalog, engine registry, collection and system state. Asset kind
 and sub_kind distinguish crypto/stablecoin (USDT) from crypto/native (BTC).
-An economic definition may have multiple independent data listings. Additional
-instrument types are descriptive only. M10 remains the runtime contract.
+Preserve registered IDs, immutable scales and standalone instruments. Additional
+instrument types remain descriptive. The server requires SQL for startup and
+control, then uses RAM for data operations. Local physical recovery stays in MDSE.
+[Metadata REST](catalog-m11/api.md) includes catalog search and job management.
+Remove HTTP Bearer only with the M11 isolation requirements in place.
 
 ### Out of scope through M9
 

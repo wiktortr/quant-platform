@@ -84,5 +84,6 @@ def run(root):
 
 
 if __name__ == '__main__':
-    with tempfile.TemporaryDirectory() as directory:
+    from m11_fixture import database
+    with database(), tempfile.TemporaryDirectory() as directory:
         run(pathlib.Path(directory))

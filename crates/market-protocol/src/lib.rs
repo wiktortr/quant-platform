@@ -1,8 +1,10 @@
 //! Version-one transport-neutral contracts.
 pub mod candles;
+pub mod metadata;
 pub mod wire;
 pub use candles::*;
 use market_types::{DomainError, InstrumentMetadata};
+pub use metadata::*;
 use serde::{Deserialize, Serialize};
 pub use wire::*;
 

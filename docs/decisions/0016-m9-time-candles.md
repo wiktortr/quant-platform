@@ -1,5 +1,7 @@
 # ADR 0016 — Time candles within the storage engine
 
+> M11 changes persistence of candle settings under [ADR 0020](0020-m11-postgres-registry.md). Earlier releases retain this decision. See also [ADR 0022](0022-m11-rest-access.md) for HTTP authentication.
+
 **Accepted scope for M9.** MDSE has no production
 data to migrate. M1–M8 describe the previous implementation.
 

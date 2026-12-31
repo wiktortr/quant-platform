@@ -1,5 +1,7 @@
 # Benchmark Specification
 
+> M11 runtime and verification status are documented in the [runbook](catalog-m11/runbook.md). Earlier milestone sections describe their original baseline.
+
 ## 1. Principles
 
 Correctness must be established before performance optimization.
@@ -222,6 +224,9 @@ The matrix checker reads the recorded library and REST inputs in
 
 See the [measurement plan](kraken-m10/acceptance.md) and [measured results and limits](../benchmarks/results/m10/report.md).
 
-## M11 proposal
+## M11 implementation and remaining acceptance checks
 
-[Catalog benchmark plan](catalog-m11/acceptance.md) covers search, publication, migration and recovery from 10,000 to 5,000,000 listings. These are planned workloads. M10 results remain specific to M10.
+[M11 measurement plan](catalog-m11/acceptance.md) separates catalog search
+at 10,000–5,000,000 listings from registered UUID count, RAM, startup,
+reconciliation, SQL query counts and the M10 ingest comparison under outages.
+See [measured results and limits](../benchmarks/results/m11/report.md). Generate mixed series with scripts/m11_bench.py, separate cases with scripts/m11_cases.py and publication plans with scripts/m11_publish.py. Use scripts/m11_report.py to validate the mixed series and rebuild the report.

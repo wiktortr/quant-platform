@@ -1,8 +1,5 @@
 use market_client::{Client, ClientConfig, ClientError, TradeQuery};
-use market_data_server::{
-    Config,
-    http::{Application, Bearer},
-};
+use market_data_server::{Config, http::Application};
 use market_protocol::{Decimal, RegisterInstrument, Side, TradeRecord, WriteTrades};
 use std::time::Duration;
 fn config(root: &std::path::Path) -> Config {
@@ -15,7 +12,7 @@ default_query_rows=10
 max_concurrent_queries=2
 max_concurrent_requests=8
 max_request_bytes=65536
-max_response_bytes=131072
+max_response_bytes=262144
 max_inspection_items=10
 [storage]
 memory_budget_mb=48
@@ -57,10 +54,10 @@ fn row(ts: i64) -> TradeRecord {
         trade_id: format!("ą-{ts}"),
     }
 }
-fn client(base: String, token: Option<String>, limit: usize) -> Client {
+fn client(base: String, limit: usize) -> Client {
     Client::new(ClientConfig {
         base_url: base,
-        token,
+
         timeout: Duration::from_secs(5),
         max_request_bytes: 65536,
         max_response_bytes: limit,
@@ -69,24 +66,19 @@ fn client(base: String, token: Option<String>, limit: usize) -> Client {
     .unwrap()
 }
 #[tokio::test]
-async fn real_http_client_roundtrip_inspection_auth_metrics_and_shutdown_restart() {
+async fn real_http_client_roundtrip_inspection_metrics_and_shutdown_restart() {
     let root = tempfile::tempdir().unwrap();
     let c = config(root.path());
-    let app =
-        Application::open(c.clone(), Some(Bearer::new("test-token".into()).unwrap())).unwrap();
+    let app = Application::open(c.clone(), None).unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let (stop, shutdown) = tokio::sync::oneshot::channel();
     let server = tokio::spawn(market_data_server::runtime::serve(listener, app, async {
         let _ = shutdown.await;
     }));
-    let sdk = client(base.clone(), Some("test-token".into()), 131072);
+    let sdk = client(base.clone(), 262144);
     let id: market_types::InstrumentId = registration().uuid.parse().unwrap();
-    let unauthorized = client(base.clone(), None, 131072);
-    assert!(matches!(
-        unauthorized.instruments(10, None).await,
-        Err(ClientError::Api { status: 401, .. })
-    ));
+    assert!(sdk.instruments(10, None).await.is_ok());
     assert_eq!(
         sdk.register_instrument(&registration()).await.unwrap(),
         registration()
@@ -135,14 +127,14 @@ async fn real_http_client_roundtrip_inspection_auth_metrics_and_shutdown_restart
     );
     assert_eq!(sdk.health(true).await.unwrap()["status"], "ready");
     assert_eq!(sdk.openapi().await.unwrap()["openapi"], "3.1.0");
-    let tiny = client(base, Some("test-token".into()), 8);
+    let tiny = client(base, 8);
     assert!(matches!(
         tiny.instruments(10, None).await,
         Err(ClientError::Limit)
     ));
     drop(tiny);
     drop(sdk);
-    drop(unauthorized);
+
     stop.send(()).unwrap();
     server.await.unwrap().unwrap();
     let reopened = market_storage::StorageEngine::open_with_maintenance(
@@ -192,7 +184,7 @@ async fn client_does_not_follow_redirects_or_accept_oversized_chunked_responses(
             assert!(b[..used].windows(4).any(|w| w == b"\r\n\r\n"));
             socket.write_all(response.as_bytes()).await.unwrap();
         });
-        let sdk = client(base, Some("private-token".into()), 8);
+        let sdk = client(base, 8);
         let result = sdk.health(false).await;
         assert!(matches!(
             result,
@@ -217,7 +209,7 @@ async fn rest_reads_ram_and_compressed_generations_and_reports_retention_rejecti
     let server = tokio::spawn(market_data_server::runtime::serve(listener, app, async {
         let _ = shutdown.await;
     }));
-    let sdk = client(base, None, 131072);
+    let sdk = client(base, 262144);
     let id: market_types::InstrumentId = registration().uuid.parse().unwrap();
     sdk.register_instrument(&registration()).await.unwrap();
     sdk.write_trades(&WriteTrades {
@@ -273,7 +265,7 @@ async fn rest_reads_ram_and_compressed_generations_and_reports_retention_rejecti
     let server = tokio::spawn(market_data_server::runtime::serve(listener, app, async {
         let _ = shutdown.await;
     }));
-    let sdk = client(base, None, 131072);
+    let sdk = client(base, 262144);
     sdk.register_instrument(&registration()).await.unwrap();
     match sdk
         .write_trades(&WriteTrades {
@@ -298,11 +290,7 @@ async fn candle_sdk_on_direct_only_instrument() {
     let root = tempfile::tempdir().unwrap();
     let app = Application::open(config(root.path()), None).unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let sdk = client(
-        format!("http://{}", listener.local_addr().unwrap()),
-        None,
-        131072,
-    );
+    let sdk = client(format!("http://{}", listener.local_addr().unwrap()), 262144);
     let (stop, shutdown) = tokio::sync::oneshot::channel();
     let server = tokio::spawn(market_data_server::runtime::serve(listener, app, async {
         let _ = shutdown.await;
@@ -366,4 +354,46 @@ async fn candle_sdk_on_direct_only_instrument() {
     assert_eq!(page["items"][0]["volume"], "50");
     stop.send(()).unwrap();
     server.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+#[ignore = "uses the isolated HTTP fixture started by scripts/m11_smoke.py"]
+async fn catalog_sdk_roundtrip() {
+    let sdk = client(std::env::var("M11_TEST_HTTP").unwrap(), 262144);
+    let list = sdk
+        .metadata("GET", "providers", &[], None, None, None)
+        .await
+        .unwrap();
+    assert_eq!(list["items"][0]["code"], "KRAKEN");
+    let hits = sdk
+        .search_catalog(&[("q".into(), "BTC".into()), ("limit".into(), "1".into())])
+        .await
+        .unwrap();
+    assert_eq!(hits.items.len(), 1);
+    assert_eq!(hits.items[0].provider, "KRAKEN");
+    let req = serde_json::json!({"job_type":"catalog","feed_id":1});
+    let job = sdk
+        .metadata(
+            "POST",
+            "sync/jobs",
+            &[],
+            Some(&req),
+            None,
+            Some("sdk-roundtrip"),
+        )
+        .await
+        .unwrap();
+    let id = job["id"].as_str().unwrap();
+    let cancel = sdk
+        .metadata(
+            "POST",
+            &format!("sync/jobs/{id}/cancel"),
+            &[],
+            Some(&serde_json::json!({})),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(cancel["state"], "cancelled");
 }

@@ -40,7 +40,7 @@ def main():
     args = parser.parse_args()
     token = secrets.token_urlsafe(32)
     environment = {k: v for k, v in os.environ.items() if not k.startswith(('MARKET_', 'MDSE_', 'COMPOSE_'))}
-    environment.update(MARKET_API_TOKEN=token, MDSE_IMAGE=args.image, MDSE_HTTP_PORT='0',
+    environment.update(ENGINE_PASSWORD=token, MDSE_IMAGE=args.image, MDSE_HTTP_PORT='0',
                        SYNC_PASSWORD=secrets.token_hex(24), LIVE_PASSWORD=secrets.token_hex(24),
                        MDSE_CONSOLE_IMAGE=os.environ.get('MDSE_CONSOLE_IMAGE', 'market-event-console:local'))
     project = f'mdse-m8-{os.getpid()}-{secrets.token_hex(4)}'
@@ -72,10 +72,8 @@ def main():
 
     opener = build_opener(ProxyHandler({}))
     base = ''
-    def request(path, body=None, status=200, auth=True):
+    def request(path, body=None, status=200):
         headers = {'Connection': 'close'}
-        if auth:
-            headers['Authorization'] = f'Bearer {token}'
         payload = None if body is None else json.dumps(body).encode()
         if payload is not None:
             headers['Content-Type'] = 'application/json'
@@ -85,8 +83,8 @@ def main():
             response = error
         with response:
             assert response.status == status, (path, response.status, status)
-            data = response.read(131073)
-            assert len(data) <= 131072, 'response exceeded smoke bound'
+            data = response.read(262145)
+            assert len(data) <= 262144, 'response exceeded smoke bound'
             value = json.loads(data)
         checks.append(f'{path.split("?")[0]} -> {status}')
         return value
@@ -112,9 +110,9 @@ def main():
             report['image_id'] = inspect(first, '{{.Image}}')
             report['architecture'] = run('image', 'inspect', '--format', '{{.Os}}/{{.Architecture}}', args.image)
             checks.append('non-root PID1, read-only root/config, dropped capabilities, health, local port, isolated persistent volume')
-            request('/health/live', auth=False)
-            request('/health/ready', auth=False)
-            request('/api/v1/storage/stats', status=401, auth=False)
+            request('/health/live')
+            request('/health/ready')
+            request('/api/v1/storage/stats', status=200)
             metadata = {'uuid': '019b2a1c-7f10-7000-8000-123456789abc', 'price_scale': 8, 'quantity_scale': 6}
             instrument = metadata['uuid']
             request('/api/v1/instruments', dict(metadata,candles={'mode':'hybrid','intervals':['1m','1h','4h']}), status=201)

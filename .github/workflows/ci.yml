@@ -23,6 +23,13 @@ jobs:
           python3 scripts/m10_smoke.py
           python3 scripts/m10_faults.py
           python3 scripts/m10_ingest.py
+          python3 scripts/m11_smoke.py
+          python3 scripts/m11_faults.py
+          python3 scripts/m11_bench.py --size 100 --queries 3
+          python3 scripts/m11_registry.py
+          python3 scripts/m11_sql_path.py
+          python3 scripts/m11_cases.py --queries 5 --series 1
+          python3 scripts/m11_publish.py --size 1000
       - name: Benchmark correctness smoke (not a performance gate)
         run: cargo run -p market-bench --release --locked -- --config benchmarks/scenarios/smoke.toml > target/benchmark-smoke.json
   docker:
@@ -32,7 +39,7 @@ jobs:
       - name: Verify deployment report failure handling
         run: python3 -m unittest scripts.m8_smoke -v
       - name: Build non-root release images
-        run: MARKET_API_TOKEN=build SYNC_PASSWORD=build LIVE_PASSWORD=build docker compose -f infrastructure/compose/compose.yaml build
+        run: ENGINE_PASSWORD=build SYNC_PASSWORD=build LIVE_PASSWORD=build docker compose -f infrastructure/compose/compose.yaml build
       - name: Verify Compose startup, SIGTERM and persistent container replacement
         run: python3 scripts/m8_smoke.py --image mdse:local
       - name: Verify Kraken Compose, private reader and service replacement

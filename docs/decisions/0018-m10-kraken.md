@@ -1,5 +1,7 @@
 # ADR 0018 — Granice integracji Kraken i PostgreSQL
 
+> M11 changes PostgreSQL access and startup under [ADR 0020](0020-m11-postgres-registry.md). Earlier releases retain this decision. See also [ADR 0022](0022-m11-rest-access.md) for HTTP authentication.
+
 **Zaakceptowano dla [M10](../milestones/m10.md).** Decyzja uzupełniająca użytkownika ogranicza live do Unified WebSocket. Blokujemy Spot live przy zachowaniu intencji operatora i niezależnej synchronizacji Spot REST. Nie przełączamy na inne WebSocket ani na kontrakt zastępczy. Włączenie Spot wymaga osobnej decyzji po walidacji źródła.
 
 1. `market-kraken-sync` zarządza katalogiem i historią. `market-kraken-live` obsługuje strumień. Wspólne mapowania są kodem bibliotecznym obu adapterów. Silnik nie zna nazw rynków Kraken.

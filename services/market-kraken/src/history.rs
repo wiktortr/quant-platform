@@ -139,6 +139,7 @@ fn revision(c: &Config, h: &Client, i: &Instrument) -> Result<u64> {
     Ok(text(&stats["input_revision"])?.parse()?)
 }
 fn trades(
+    job: Option<(&str, i64)>,
     db: &mut Db,
     c: &Config,
     h: &Client,
@@ -151,26 +152,31 @@ fn trades(
     } else {
         chrono::DateTime::from_timestamp_nanos(to).to_rfc3339()
     };
-    let checkpoint = db.query_one(
-        "SELECT cursor_text,window_start,window_end,input_revision FROM sync_progress
+    if job.is_none() {
+        let checkpoint = db.query_one(
+            "SELECT cursor_text,window_start,window_end,input_revision FROM sync_progress
         WHERE id=$1 AND dataset='trades'",
-        &[&i.id],
-    )?;
-    if let (Some(saved), Some(a), Some(b), Some(rev)) = (
-        checkpoint.get::<_, Option<String>>(0),
-        checkpoint.get::<_, Option<i64>>(1),
-        checkpoint.get::<_, Option<i64>>(2),
-        checkpoint.get::<_, Option<String>>(3),
-    ) && a <= from
-        && b == to
-        && revision(c, h, i)? >= rev.parse()?
-    {
-        cursor = saved;
+            &[&i.id],
+        )?;
+        if let (Some(saved), Some(a), Some(b), Some(rev)) = (
+            checkpoint.get::<_, Option<String>>(0),
+            checkpoint.get::<_, Option<i64>>(1),
+            checkpoint.get::<_, Option<i64>>(2),
+            checkpoint.get::<_, Option<String>>(3),
+        ) && a <= from
+            && b == to
+            && revision(c, h, i)? >= rev.parse()?
+        {
+            cursor = saved;
+        }
     }
     let mut total = 0;
     let mut previous = None;
     for page in 0..c.max_pages {
         current(db, c, i)?;
+        if let Some((id, generation)) = job {
+            ensure!(db.execute("UPDATE system.sync_jobs SET lease_until=now()+interval '10 minutes' WHERE id::text=$1 AND lease_generation=$2 AND state='running' AND lease_until>now()",&[&id,&generation])?==1,"lost job");
+        }
         if page > 0 {
             std::thread::sleep(Duration::from_millis(1100))
         }
@@ -217,6 +223,9 @@ fn trades(
         previous = Some(boundary);
         rows.retain(|t| t.exchange_ts.0 >= from && t.exchange_ts.0 < to);
         current(db, c, i)?;
+        if let Some((id, generation)) = job {
+            ensure!(db.execute("UPDATE system.sync_jobs SET lease_until=now()+interval '10 minutes' WHERE id::text=$1 AND lease_generation=$2 AND state='running' AND lease_until>now()",&[&id,&generation])?==1,"lost job");
+        }
         write(c, h, i, &rows)?;
         total += rows.len();
         let next = if i.spot() {
@@ -229,8 +238,10 @@ fn trades(
             return Ok(total);
         }
         ensure!(next != cursor, "cursor stalled");
-        db.execute("UPDATE sync_progress SET cursor_text=$2,window_start=$3,window_end=$4,input_revision=$5
+        if job.is_none() {
+            db.execute("UPDATE sync_progress SET cursor_text=$2,window_start=$3,window_end=$4,input_revision=$5
             WHERE id=$1 AND dataset='trades'",&[&i.id,&next,&from,&to,&revision(c,h,i)?.to_string()])?;
+        }
         cursor = next;
     }
     bail!("page limit")
@@ -399,7 +410,12 @@ pub fn run(db: &mut Db, c: &Config, h: &Client, i: &Instrument) -> Result<usize>
     result
 }
 fn run_locked(db: &mut Db, c: &Config, h: &Client, i: &Instrument) -> Result<usize> {
-    let now_ns = now();
+    let now_ns = db
+        .query_one(
+            "SELECT least(history_until,$2) FROM instrument_policy WHERE id=$1",
+            &[&i.id, &now()],
+        )?
+        .get::<_, i64>(0);
     let first = i.start.unwrap_or(now_ns - c.lookback_seconds * 1000000000);
     ensure!(first < now_ns, "future start");
     let state=db.query_one("INSERT INTO sync_progress(id,dataset,state,lease_until) VALUES($1,'trades','running',now()+interval '10 minutes') ON CONFLICT(id,dataset,period) DO UPDATE SET state='running',attempted_at=now(),lease_until=excluded.lease_until RETURNING verified_to,window_end,input_revision",&[&i.id])?;
@@ -441,7 +457,7 @@ fn run_locked(db: &mut Db, c: &Config, h: &Client, i: &Instrument) -> Result<usi
         end = now_ns;
     }
     let result = if from < end {
-        trades(db, c, h, i, from, end)
+        trades(None, db, c, h, i, from, end)
     } else {
         Err(anyhow::anyhow!("outside retention"))
     };
@@ -476,10 +492,62 @@ fn run_locked(db: &mut Db, c: &Config, h: &Client, i: &Instrument) -> Result<usi
     } else {
         "unverified"
     };
-    db.execute("UPDATE sync_progress SET lease_until=NULL,state=$2,error_code=CASE WHEN $2='partial' THEN 'history_gap' END,verified_to=CASE WHEN $3 THEN $4 ELSE verified_to END,
+    db.execute("UPDATE sync_progress SET lease_until=NULL,state=$2,last_success_at=CASE WHEN $3 THEN now() ELSE last_success_at END,error_code=CASE WHEN $2='partial' THEN 'history_gap' END,verified_to=CASE WHEN $3 THEN $4 ELSE verified_to END,
         window_end=CASE WHEN $3 THEN NULL ELSE window_end END,
         cursor_text=CASE WHEN $3 THEN NULL ELSE cursor_text END,
         input_revision=CASE WHEN $3 THEN $5 ELSE input_revision END WHERE id=$1 AND dataset='trades' ",&[&i.id,&state,&result.is_ok(),&end,&revision(c,h,i)?.to_string()])?;
     ensure!(!failed, "direct gaps");
+    result
+}
+
+/// Execute one bounded job. Manual ranges never advance the periodic cursor.
+pub fn process_job(db: &mut Db, c: &Config, h: &Client) -> Result<()> {
+    db.execute("UPDATE system.sync_jobs SET state='cancelled',finished_at=now() WHERE state='cancel_requested' AND lease_until<now()",&[])?;
+    db.execute("UPDATE system.sync_jobs SET state='failed',finished_at=now(),error_code='LEASE_EXHAUSTED' WHERE state='running' AND attempts>=3 AND lease_until<now()",&[])?;
+    let Some(row)=db.query_opt("WITH candidate AS (SELECT id FROM system.sync_jobs WHERE feed_id IN (1,2) AND (state='queued' OR (state='running' AND lease_until<now())) ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1)
+ UPDATE system.sync_jobs j SET state='running',lease_generation=lease_generation+1,lease_owner=pg_backend_pid()::text,lease_until=now()+interval '10 minutes',started_at=coalesce(started_at,now()),attempts=attempts+1 FROM candidate WHERE j.id=candidate.id
+ RETURNING j.id::text,lease_generation,listing_id::text,j.from_ns,j.to_ns,policy_revision,feed_id",&[])? else{return Ok(())};
+    let id: String = row.try_get(0)?;
+    let generation: i64 = row.try_get(1)?;
+    let result = (|| -> Result<()> {
+        if let Some(listing) = row.try_get::<_, Option<String>>(2)? {
+            let i = selected(db, false, c.max_active)?
+                .into_iter()
+                .find(|i| i.id == listing && i.policy == row.get::<_, i64>(5))
+                .context("policy changed")?;
+            ensure!(
+                db.query_one(
+                    "SELECT pg_try_advisory_lock(hashtextextended($1,610))",
+                    &[&listing]
+                )?
+                .get::<_, bool>(0),
+                "leased"
+            );
+            let result = trades(
+                Some((&id, generation)),
+                db,
+                c,
+                h,
+                &i,
+                row.try_get(3)?,
+                row.try_get(4)?,
+            );
+            db.execute(
+                "SELECT pg_advisory_unlock(hashtextextended($1,610))",
+                &[&listing],
+            )?;
+            result?;
+        } else {
+            catalog::refresh_job(
+                db,
+                c,
+                h,
+                row.try_get::<_, i32>(6)? == 1,
+                Some((&id, generation)),
+            )?;
+        }
+        Ok(())
+    })();
+    db.execute("UPDATE system.sync_jobs SET state=CASE WHEN state='cancel_requested' THEN 'cancelled' WHEN $3 THEN 'succeeded' ELSE 'failed' END,error_code=CASE WHEN NOT $3 AND state='running' THEN 'SYNC_FAILED' END,finished_at=now(),lease_until=NULL WHERE id::text=$1 AND lease_generation=$2 AND state IN ('running','cancel_requested') AND lease_until>now()",&[&id,&generation,&result.is_ok()])?;
     result
 }

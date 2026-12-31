@@ -1,5 +1,7 @@
 # Configuration
 
+> M11 runtime and verification status are documented in the [runbook](catalog-m11/runbook.md). Earlier milestone sections describe their original baseline.
+
 ## 1. Configuration sources
 
 Priority, highest first:
@@ -32,10 +34,9 @@ Examples:
     MARKET__DATASETS__TRADES__COMPRESSION__ENABLED=true
     MARKET__DATASETS__TRADES__RETENTION__DURATION=30d
 
-Supply the optional API bearer credential through a separate
-secret environment variable:
+Supply the required engine connection string through the secret environment variable below.
 
-    MARKET_API_TOKEN
+    MDSE_DATABASE_URL
 
 Never place credentials into version-controlled config samples.
 Do not log resolved secrets.
@@ -151,7 +152,7 @@ Supply authentication or explicitly configure an isolated trusted network.
 
 Through M9 the deployment excludes PostgreSQL, Redis and Kafka. M9 adds the console receiver. The [M10 configuration](../configs/kraken.toml) isolates PostgreSQL in the Kraken services and is not accepted by the M9 parser.
 
-Launch from the repository root after setting MARKET_API_TOKEN, SYNC_PASSWORD and LIVE_PASSWORD. For the [metadata-only dev project](kraken-m10/operations.md#dev), set only the two passwords.
+Launch from the repository root after setting ENGINE_PASSWORD, SYNC_PASSWORD and LIVE_PASSWORD. For the [metadata-only dev project](kraken-m10/operations.md#dev), set only the two passwords.
 
     docker compose -f infrastructure/compose/compose.yaml up --build
 
@@ -182,9 +183,7 @@ memory, JSON encoding and codec workspace. Runtime memory reservations,
 backpressure and actual I/O resource enforcement belong to later milestones;
 M1 does not claim that these checks alone enforce process memory usage.
 
-The optional bearer token is consulted only to validate listener policy.
-It is not retained in the configuration or included in Debug output. Actual
-HTTP authentication and listener startup are implemented in M6.
+M11 rejects the obsolete API token. Keep the listener isolated per ADR 0022.
 
 ## 11. M3 embedded engine
 
@@ -232,8 +231,7 @@ Explicit flush/shutdown and retirement also attempt safe cleanup.
 ## 14. M6 REST composition
 
 The binary now starts a listener and composes all validated storage/maintenance
-settings into the engine. MARKET_API_TOKEN is loaded separately as a bounded,
-redacted credential; generic health remains public. Request/query/response limits,
+settings into the engine. MDSE_DATABASE_URL is required for registry startup. HTTP is unauthenticated. Request/query/response limits,
 concurrency, timeout, logging level/format and metrics enablement now execute.
 
 The adapter additionally requires request >=256 bytes and response >=1024 bytes,
@@ -245,9 +243,9 @@ signal; `--help` remains a no-I/O usage command. Docker configuration is impleme
 
 ## 15. M8 deployment examples
 
-`configs/development.toml` binds loopback, uses ./data/development, text/debug logs,
+`configs/development.toml` binds loopback, uses ./data/development-m11, text/debug logs,
 unsynchronized flush and disabled retention for historical fixtures.
-`configs/production.toml` binds 0.0.0.0:8080, requires MARKET_API_TOKEN, stores under
+`configs/production.toml` binds 0.0.0.0:8080, requires network isolation, stores under
 /var/lib/mdse, enables synchronized flush/seal and 30-day retention, and uses JSON
 logs. They are partial overlays over unchanged built-in defaults, with inline unit
 checks for policy/validation and environment precedence. Review deletion behavior
@@ -305,6 +303,20 @@ Reject impossible single-event configurations. A batch that can never fit
 the configured publication budget needs a smaller batch (413 BATCH_TOO_LARGE).
 Temporary contention returns 429 BACKPRESSURE. The defaults are starting points for capacity tests.
 
-## M11 proposal
+## M11 implementation and remaining acceptance checks
 
-Keep the current kraken database and credentials until [cutover](catalog-m11/migration.md). The proposed metadata database and catalog, collection and system schemas require coordinated adapter, Compose and RustRover updates. No new MDSE configuration keys.
+Use MDSE_DATABASE_URL for the server role, KRAKEN_SYNC_DATABASE_URL for sync
+and KRAKEN_LIVE_DATABASE_URL for live. These secrets come from the process
+environment. The development launcher writes local profiles from the private
+Compose environment file. Do not mix databases and storage directories.
+
+The following server bounds are fixed in this version. The pool permits ten
+connections. Connection timeout is 3 s, statement timeout 15 s and lock timeout
+5 s. Startup retries use exponential delays from 1 to 15 s. Reconciliation
+waits 2 s between passes. Registry capacity is the smaller of 100,000 entries
+and floor(memory_budget_mb × 1,048,576 / 16 / 2,048). Each slot reserves
+2,048 bytes from the storage budget. Instrument settings are stored in
+[PostgreSQL](catalog-m11/engine.md).
+
+M11 rejects obsolete Bearer deployment settings with a redacted migration error.
+Only loopback or an explicitly isolated container listener is allowed.

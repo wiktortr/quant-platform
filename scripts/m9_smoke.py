@@ -10,7 +10,7 @@ from urllib.request import Request, build_opener, ProxyHandler
 from urllib.error import HTTPError, URLError
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-BINS = ROOT / 'target/release'
+BINS = pathlib.Path(os.environ.get('M11_BIN_DIR', ROOT / 'target/release'))
 EXAMPLES = ROOT / 'docs/candles-v3/examples'
 UID = '019b2a1c-7f10-7000-8000-123456789abc'
 OPENER = build_opener(ProxyHandler({}))
@@ -151,5 +151,6 @@ def run(directory):
 
 
 if __name__ == '__main__':
-    with tempfile.TemporaryDirectory() as temp:
+    from m11_fixture import database
+    with database(), tempfile.TemporaryDirectory() as temp:
         run(pathlib.Path(temp))

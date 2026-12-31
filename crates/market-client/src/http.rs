@@ -14,13 +14,16 @@ pub enum ClientError {
     #[error("invalid response from server")]
     Protocol,
     #[error("server returned HTTP {status}: {error:?}")]
-    Api { status: u16, error: ErrorResponse },
+    Api {
+        status: u16,
+        error: Box<ErrorResponse>,
+    },
 }
 #[derive(Clone)]
 pub struct Client {
     http: reqwest::Client,
     base: reqwest::Url,
-    token: Option<reqwest::header::HeaderValue>,
+
     max_request: usize,
     max_response: usize,
     slots: Arc<Semaphore>,
@@ -28,7 +31,7 @@ pub struct Client {
 #[derive(Clone)]
 pub struct ClientConfig {
     pub base_url: String,
-    pub token: Option<String>,
+
     pub timeout: Duration,
     pub max_request_bytes: usize,
     pub max_response_bytes: usize,
@@ -68,18 +71,6 @@ impl Client {
         {
             return Err(ClientError::Invalid);
         }
-        let token = config
-            .token
-            .map(|t| {
-                if t.is_empty() || t.len() > 4096 || !t.bytes().all(|b| b.is_ascii_graphic()) {
-                    return Err(ClientError::Invalid);
-                }
-                let mut header = reqwest::header::HeaderValue::from_str(&format!("Bearer {t}"))
-                    .map_err(|_| ClientError::Invalid)?;
-                header.set_sensitive(true);
-                Ok(header)
-            })
-            .transpose()?;
         let http = reqwest::Client::builder()
             .timeout(config.timeout)
             .redirect(reqwest::redirect::Policy::none())
@@ -91,7 +82,7 @@ impl Client {
         Ok(Self {
             http,
             base,
-            token,
+
             max_request: config.max_request_bytes,
             max_response: config.max_response_bytes,
             slots: Arc::new(Semaphore::new(config.max_concurrent_requests)),
@@ -114,7 +105,7 @@ impl Client {
         query: &[(String, String)],
         body: Option<Vec<u8>>,
     ) -> Result<Vec<u8>, ClientError> {
-        self.raw_if(method, path, query, body, None).await
+        self.raw_if(method, path, query, body, None, None).await
     }
     async fn raw_if(
         &self,
@@ -123,6 +114,7 @@ impl Client {
         query: &[(String, String)],
         body: Option<Vec<u8>>,
         revision: Option<u64>,
+        key: Option<&str>,
     ) -> Result<Vec<u8>, ClientError> {
         let _slot = Arc::clone(&self.slots)
             .try_acquire_owned()
@@ -159,11 +151,11 @@ impl Client {
             }
         }
         let mut request = self.http.request(method, url).query(query);
+        if let Some(key) = key {
+            request = request.header("Idempotency-Key", key);
+        }
         if let Some(n) = revision {
             request = request.header(reqwest::header::IF_MATCH, format!("\"{n}\""));
-        }
-        if let Some(token) = &self.token {
-            request = request.header(reqwest::header::AUTHORIZATION, token.clone());
         }
         if let Some(body) = body {
             request = request
@@ -202,6 +194,47 @@ impl Client {
     }
     fn body<T: Serialize>(&self, value: &T) -> Result<Vec<u8>, ClientError> {
         bounded_json(value, self.max_request).map_err(|_| ClientError::Limit)
+    }
+    /// Search one bounded page. Pass the original filters with each cursor.
+    pub async fn search_catalog(
+        &self,
+        query: &[(String, String)],
+    ) -> Result<MetadataPage<CatalogHit>, ClientError> {
+        let page = self
+            .metadata("GET", "catalog/search", query, None, None, None)
+            .await?;
+        serde_json::from_value(page).map_err(|_| ClientError::Protocol)
+    }
+
+    /// Catalog and control endpoints relative to /api/v1.
+    pub async fn metadata(
+        &self,
+        method: &str,
+        resource: &str,
+        query: &[(String, String)],
+        body: Option<&serde_json::Value>,
+        revision: Option<u64>,
+        key: Option<&str>,
+    ) -> Result<serde_json::Value, ClientError> {
+        if !matches!(method, "GET" | "PATCH" | "POST" | "PUT")
+            || resource.len() > 8192
+            || resource.split('/').any(str::is_empty)
+        {
+            return Err(ClientError::Invalid);
+        }
+        let mut path = vec!["api", "v1"];
+        path.extend(resource.split('/'));
+        let bytes = self
+            .raw_if(
+                method.parse().map_err(|_| ClientError::Invalid)?,
+                &path,
+                query,
+                body.map(|v| self.body(v)).transpose()?,
+                revision,
+                key,
+            )
+            .await?;
+        serde_json::from_slice(&bytes).map_err(|_| ClientError::Protocol)
     }
     pub async fn ingest_trades(&self, batch: &IngestBatch) -> Result<IngestAck, ClientError> {
         let ack: IngestAck = self
@@ -301,6 +334,7 @@ impl Client {
                 &[],
                 Some(self.body(cfg)?),
                 Some(rev),
+                None,
             )
             .await?;
         serde_json::from_slice(&bytes).map_err(|_| ClientError::Protocol)
@@ -608,7 +642,7 @@ mod tests {
     fn config() -> ClientConfig {
         ClientConfig {
             base_url: "http://127.0.0.1:8080".into(),
-            token: None,
+
             timeout: Duration::from_secs(2),
             max_request_bytes: 1024,
             max_response_bytes: 1024,
@@ -629,9 +663,6 @@ mod tests {
         }
         let mut c = config();
         c.max_concurrent_requests = 0;
-        assert!(Client::new(c).is_err());
-        let mut c = config();
-        c.token = Some("bad\nsecret".into());
         assert!(Client::new(c).is_err());
     }
     #[test]

@@ -1,5 +1,7 @@
 # Implementation Roadmap
 
+> M11 runtime and verification status are documented in the [runbook](catalog-m11/runbook.md). Earlier milestone sections describe their original baseline.
+
 Complete milestones sequentially.
 Each milestone requires tests, documentation and an implementation
 report before proceeding.
@@ -204,18 +206,27 @@ Acceptance:
 
 Hosted CI for the local changes still requires publication.
 
-## M11 — Multi-provider instrument catalog (proposed)
+## M11 — Central metadata and multi-provider catalog (implemented, local verification)
 
-[Milestone](milestones/m11.md) · [ADR 0019](decisions/0019-m11-instrument-catalog.md) · [Acceptance](catalog-m11/acceptance.md)
+[Milestone and ADR 0019–0022](milestones/m11.md) · [Acceptance](catalog-m11/acceptance.md)
 
-- [ ] M11.1 — Metadata schemas, providers, venues, feeds and asset taxonomy.
-- [ ] M11.2 — Economic instruments, listings, aliases, names and identifiers.
-- [ ] M11.3 — Product terms and non-tradable catalog entries.
-- [ ] M11.4 — Kraken adapters, selection policies and recovery state.
-- [ ] M11.5 — Indexed search, filters, pagination and rebuild.
-- [ ] M11.6 — Migration, rollback, deployment, IDE, CI and measured report.
+- [x] M11.1 — PostgreSQL schemas, migrations, roles and market-metadata.
+- [x] M11.2 — Providers, venues, feeds and asset taxonomy.
+- [x] M11.3 — Instruments, listings, issuers, names and identifiers.
+- [x] M11.4 — Product terms and non-tradable catalog entries.
+- [x] M11.5 — PostgreSQL registry, candle settings and legacy import.
+- [x] M11.6 — RAM snapshots, revision consistency and outage recovery.
+- [x] M11.7 — REST, OpenAPI, Rust SDK and isolated operation without Bearer.
+- [x] M11.8 — Kraken integration, policies, ranking and synchronization jobs.
+- [x] M11.9 — Indexed search, filters, pagination, rebuild and measurements.
+- [x] M11.10 — Migration rehearsal, rollback, deployment, IDE, CI and report.
+
+Implementation checkboxes track delivered functionality. See [local verification and remaining measurements](catalog-m11/runbook.md) for acceptance status.
 
 ## Beyond M11
+
+Before any untrusted network exposure, introduce a separate authentication and authorization milestone. Per-instrument retention requires separate approval of deletion safeguards.
+
 
 Possible later phases, not authorized for implementation now:
 

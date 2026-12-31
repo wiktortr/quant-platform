@@ -7,6 +7,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+market-metadata.workspace = true
 market-types.workspace = true
 market-protocol.workspace = true
 anyhow = "1"

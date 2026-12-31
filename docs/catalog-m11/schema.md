@@ -1,6 +1,8 @@
 # M11 — Model i słownik metadanych
 
-Projekt [M11](../milestones/m11.md). Nazwy w sekcjach odnoszą się do schematów PostgreSQL. Każdy wiersz opisuje jedną relację. Znak ? dopuszcza NULL. Identyfikatory słowników to smallint, źródeł integer, encji biznesowych UUID v7, numerów technicznych i rewizji bigint. FK dziedziczy typ celu. Stosujemy tekst dla kodów i etykiet, boolean dla flag, numeric dla dokładnych parametrów, date dla dat, timestamptz w UTC dla zdarzeń administracyjnych i bigint dla czasu Unix w ns. Przedziały są lewostronnie domknięte. Daty końcowe muszą następować po początkowych. Zakaz kaskadowego usuwania historii i polityk.
+Wymagania [M11](../milestones/m11.md). Nazwy w sekcjach odnoszą się do schematów PostgreSQL. Każdy wiersz opisuje jedną relację. Znak ? dopuszcza NULL. Identyfikatory słowników to smallint, źródeł integer, encji biznesowych UUID v7, numerów technicznych i rewizji bigint. FK dziedziczy typ celu. Stosujemy tekst dla kodów i etykiet, boolean dla flag, numeric dla dokładnych parametrów, date dla dat, timestamptz w UTC dla zdarzeń administracyjnych i bigint dla czasu Unix w ns. Przedziały są lewostronnie domknięte. Daty końcowe muszą następować po początkowych. Zakaz kaskadowego usuwania historii i polityk.
+
+Schematy catalog, collection i system uzupełnia [schemat engine](engine.md). Pola revision edytowalnych zasobów katalogu służą kontroli współbieżności REST. Zmiana skali u dostawcy nie modyfikuje zapisanych kolumn ani skali rejestru.
 
 ## catalog — słowniki i źródła
 
@@ -41,11 +43,11 @@ Typy obejmują SPOT, STOCK, PREFERRED_STOCK, ETF, ETN, MUTUAL_FUND, BOND, TREASU
 | provider_product_id, provider_series_id | Trwały klucz produktu oraz serii. Dla produktu bez serii zachowujemy pusty ciąg. Unikalna trójka z feed_id. Jeśli identyfikator jest lokalny dla giełdy, adapter uwzględnia ją w kluczu produktu. |
 | symbol, provider_name? | Symbol i oryginalna nazwa u dostawcy. |
 | settlement_asset_id?, quantity_unit?, contract_multiplier? | Aktywo rozliczenia, jednostka ilości i mnożnik stosowany przez adapter. |
-| price_scale?, quantity_scale? | Liczba miejsc dziesiętnych 0–18. Obie wymagane dla rejestracji trades. Po rejestracji niezmienne. |
+| provider_price_scale?, provider_quantity_scale? | Liczba miejsc dziesiętnych 0–18. Obie wymagane dla rejestracji trades. Opisują źródło. Skale zapisu są niezmienne w engine.instrument_registry. |
 | tick_size?, quantity_step?, minimum_quantity? | Krok ceny, krok ilości i minimum. Znane kroki i mnożnik muszą być dodatnie, minimum nieujemne. |
 | exchange_status, registration_status | Stan produktu u dostawcy oraz niezależnie pending, ready, conflict, unsupported albo error. |
 | supports_live, supports_history, unsupported_reason? | Dostępność kanałów i przyczyna ograniczenia. |
-| settings_revision, catalog_generation | Rewizja ustawień MDSE i identyfikator ostatniej potwierdzonej wersji katalogu feedu. |
+| catalog_generation | Identyfikator ostatniej potwierdzonej wersji katalogu feedu. |
 | first_seen_at, last_seen_at | Pierwsza i ostatnia obserwacja w kompletnym katalogu. |
 
 **instrument_aliases** zawiera techniczny id PK, listing_id i feed_id ze wspólnym FK do listingu, alias_type (rest, ws, display, search, historical), symbol oraz valid_from i valid_to?. Dla rest i ws wykluczamy nachodzące okresy tego samego symbolu w obrębie feedu i protokołu oraz dwóch symboli jednego listingu w danym protokole. Aliasy tekstowe mogą być wieloznaczne.
@@ -67,7 +69,7 @@ Każda tabela ma instrument_id jako PK/FK do instruments. option_details wskazuj
 
 | Relacja | Kolumny i znaczenie |
 |---|---|
-| collection.instrument_policy | listing_id PK/FK, live_enabled i sync_enabled niezależne intencje domyślnie false, history_from_ns? i history_until_ns? granice historii, sync_interval_seconds? dodatni okres, priority priorytet, candle_mode tryb, candle_intervals lista interwałów M9, source pochodzenie, manual_override ochrona, revision wersja, updated_at czas zmiany. |
+| collection.instrument_policy | listing_id PK/FK, live_enabled i sync_enabled niezależne intencje domyślnie false, history_from_ns? i history_until_ns? granice historii, sync_interval_seconds? dodatni okres, priority priorytet, source pochodzenie, manual_override ochrona, revision wersja, updated_at czas zmiany. |
 | collection.selection_versions | id UUID PK, name nazwa profilu, feed_id zakres, revision rewizja, source pochodzenie, method metoda, excluded_sub_kinds lista wykluczeń, as_of czas zestawienia, applied_at czas zatwierdzenia. |
 | collection.selection_items | selection_id FK i ordinal kolejność wejścia tworzą PK. position miejsce z możliwym remisem, external_asset_id identyfikator wejścia, asset_id? i listing_id? rozpoznane cele, selected? wynik, reason? powód. NULL wyniku tylko dla nieodtwarzalnych decyzji historycznych. |
 | system.schema_versions | version PK numer migracji, applied_at data, checksum suma kontrolna treści. |
@@ -76,4 +78,6 @@ Każda tabela ma instrument_id jako PK/FK do instruments. option_details wskazuj
 | system.sync_progress | PK (listing_id, dataset, interval_code). Pusty interwał dla trades. cursor? pozycja, verified_to_ns? granica, window_start_ns? i window_end_ns? zakres, input_revision? rewizja danych, state stan, lease_until? dzierżawa, last_attempt_at? próba, last_success_at? sukces, error_code? błąd, retry_count liczba ponowień. |
 | system.sync_gaps | id UUID PK, listing_id, dataset i interval_code zakres logiczny, from_ns i to_ns granice, reason przyczyna, status stan, detected_at? wykrycie, resolved_at? naprawa, retry_count liczba prób, evidence? odniesienie do dowodu. |
 
-Znaczenie widoku collection.subscriptions i pól catalog.instrument_search definiuje [kontrakt działania](behavior.md). Wszystkie FK wymagają indeksów na ścieżkach złączeń. Zachować częściowe indeksy aktywnych polityk i luk oczekujących.
+**system.sync_jobs** zawiera id UUID v7 PK, idempotency_key unikalny klucz ponowienia, request_hash odcisk znormalizowanej treści, job_type (catalog lub history), feed_id źródło, listing_id? cel historii, dataset? zbiór, from_ns? i to_ns? granice historii, policy_revision oczekiwana wersja, state stan, attempts liczba prób, lease_owner? wykonawca, lease_until? ważność dzierżawy, lease_generation numer przejęcia, created_at, started_at?, finished_at?, cancel_requested_at? oraz error_code?. Historia wymaga zgodnego feedu i listingu oraz niepustego zakresu. Indeksuj oczekujące zadania według feedu i czasu. Postęp jest w sync_progress, rynek w MDSE.
+
+Polityka pobierania nie powiela konfiguracji świec. Dla niezarejestrowanych listingów initial_candle_mode? i initial_candle_intervals? w collection.instrument_policy zachowują intencję pierwszej rejestracji. Nie sterują aktywnym silnikiem. Po rejestracji widok pobiera obowiązujące interwały, tryb i rewizję ze schematu engine. Znaczenie widoku collection.subscriptions i pól catalog.instrument_search definiuje [kontrakt działania](behavior.md). Wszystkie FK wymagają indeksów na ścieżkach złączeń. Zachować częściowe indeksy aktywnych polityk i luk oczekujących.

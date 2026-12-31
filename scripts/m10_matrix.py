@@ -74,6 +74,8 @@ class Fixture(Rest):
 def run(db, mode, root):
     name = f"pool{mode}"
     docker("exec", db, "createdb", "-U", "postgres", name)
+    from m11_fixture import connect_fixture
+    connect_fixture(db, name)
 
     def sql(stmt):
         return docker("exec", db, "psql", "-U", "postgres", "-d", name, "-Atqc", stmt)

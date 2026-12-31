@@ -11,11 +11,15 @@ services:
       MARKET__INGEST__TRUSTED_NETWORK: "true"
       MARKET__INGEST__BIND: tcp://0.0.0.0:5557
       MARKET_CONFIG_PATH: /etc/mdse/production.toml
-      MARKET_API_TOKEN: ${MARKET_API_TOKEN:?Set MARKET_API_TOKEN before starting Compose}
+      MDSE_DATABASE_URL: postgresql://mdse_engine:${ENGINE_PASSWORD}@metadata/metadata
+      MARKET__SERVER__ALLOW_UNAUTHENTICATED_NON_LOOPBACK: "true"
+    depends_on:
+      metadata:
+        condition: service_healthy
     ports:
       - "127.0.0.1:${MDSE_HTTP_PORT:-8080}:8080"
     volumes:
-      - market-data:/var/lib/mdse
+      - market-data-m11:/var/lib/mdse
       - type: bind
         source: ../../configs/production.toml
         target: /etc/mdse/production.toml
@@ -70,17 +74,19 @@ services:
         max-file: "3"
   metadata:
     image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "-ec", 'export POSTGRES_PASSWORD="$$(head -c 36 /dev/urandom | base64)"; exec docker-entrypoint.sh postgres']
     environment:
-      POSTGRES_DB: kraken
-      POSTGRES_USER: mdse_sync
-      POSTGRES_PASSWORD: ${SYNC_PASSWORD:?Set a URL-safe metadata password}
+      POSTGRES_DB: metadata
+      POSTGRES_USER: mdse_admin
+      ENGINE_PASSWORD: ${ENGINE_PASSWORD:?Set a URL-safe engine password}
+      SYNC_PASSWORD: ${SYNC_PASSWORD:?Set a URL-safe metadata password}
       LIVE_PASSWORD: ${LIVE_PASSWORD:?Set a URL-safe reader password}
     volumes:
-      - kraken-metadata:/var/lib/postgresql/data
+      - m11-metadata:/var/lib/postgresql/data
       - ../migrations/metadata/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
       - ../migrations/metadata:/docker-entrypoint-initdb.d/sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mdse_sync", "-d", "kraken"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mdse_sync", "-d", "metadata"]
       interval: 3s
       timeout: 2s
       retries: 20
@@ -98,8 +104,7 @@ services:
       market-data-server:
         condition: service_healthy
     environment:
-      KRAKEN_SYNC_DATABASE_URL: postgresql://mdse_sync:${SYNC_PASSWORD}@metadata/kraken
-      MARKET_API_TOKEN: ${MARKET_API_TOKEN}
+      KRAKEN_SYNC_DATABASE_URL: postgresql://mdse_sync:${SYNC_PASSWORD}@metadata/metadata
       KRAKEN_MDSE_URL: http://market-data-server:8080
       KRAKEN_SPOT_REST:
       KRAKEN_DERIVATIVES_REST:
@@ -121,7 +126,7 @@ services:
       market-kraken-sync:
         condition: service_healthy
     environment:
-      KRAKEN_LIVE_DATABASE_URL: postgresql://mdse_live:${LIVE_PASSWORD}@metadata/kraken
+      KRAKEN_LIVE_DATABASE_URL: postgresql://mdse_live:${LIVE_PASSWORD}@metadata/metadata
       KRAKEN_CONNECT: tcp://market-data-server:5557
       KRAKEN_SYNC_URL: http://market-kraken-sync:8091
       KRAKEN_DERIVATIVES_WS:
@@ -132,5 +137,5 @@ services:
     restart: unless-stopped
     stop_grace_period: 90s
 volumes:
-  kraken-metadata:
-  market-data:
+  m11-metadata:
+  market-data-m11:

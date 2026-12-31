@@ -104,6 +104,7 @@ fn apply(state: &AppState, body: &[u8], ack: &mut IngestAck) -> Result<(), Failu
                 })?,
         );
     }
+    let _access = super::metadata::access(state, meta.uuid, true)?;
     let r = state
         .engine
         .ingest_trades(meta, b.settings_revision, &rows)?;

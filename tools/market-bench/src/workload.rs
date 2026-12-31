@@ -546,7 +546,7 @@ fn rest(options: &Options, root: &Path) -> Result<Value, Error> {
     runtime.block_on(async {
         let app=market_data_server::http::Application::open(config,None)?;let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await?;let url=format!("http://{}",listener.local_addr()?);let (stop,shutdown)=tokio::sync::oneshot::channel();
         let server=tokio::spawn(market_data_server::runtime::serve(listener,app,async{let _=shutdown.await;}));
-        let client=market_client::Client::new(market_client::ClientConfig{base_url:url,token:None,timeout:Duration::from_secs(60),max_request_bytes:8*1_048_576,max_response_bytes:8*1_048_576,max_concurrent_requests:1})?;
+        let client=market_client::Client::new(market_client::ClientConfig{base_url:url,timeout:Duration::from_secs(60),max_request_bytes:8*1_048_576,max_response_bytes:8*1_048_576,max_concurrent_requests:1})?;
         let result=async {
             for m in &metadata{client.register_instrument(&market_protocol::RegisterInstrument::from(*m)).await?;}
             let mut timings=Latencies::default();let wall=Instant::now();let mut accepted=0u64;let mut begin=0u64;

@@ -301,7 +301,7 @@ def check(folder, db, url, ws, base, router):
         ):
             break
         time.sleep(0.25)
-    sql("CREATE ROLE mdse_live LOGIN PASSWORD 'reader'")
+
     Rest.overlap = True
     host = docker("port", db, "5432/tcp")
     env = {
@@ -336,22 +336,6 @@ def check(folder, db, url, ws, base, router):
 
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         list(pool.map(sync, ["catalog", "catalog"]))
-    subprocess.run(
-        [
-            "cargo",
-            "test",
-            "--locked",
-            "-p",
-            "market-kraken",
-            "--lib",
-            "ranking_at_fixture_time",
-            "--",
-            "--ignored",
-        ],
-        env=env,
-        check=True,
-        timeout=180,
-    )
     assert sql("SELECT count(*) FROM instruments") == "12"
     assert sql("SELECT has_table_privilege('mdse_live','instruments','SELECT')") == "f"
     Rest.broken = True
@@ -359,7 +343,7 @@ def check(folder, db, url, ws, base, router):
     Rest.broken = False
     assert sql("SELECT count(*) FROM instruments WHERE status='online'") == "12"
     sql(
-        "UPDATE assets SET ranking_id=id,kind=CASE WHEN id='A02' THEN 'stablecoin' ELSE 'crypto' END"
+        "UPDATE catalog.assets SET ranking_id=kraken_key,kind_id=1,sub_kind_id=CASE WHEN kraken_key='A02' THEN (SELECT id FROM catalog.asset_sub_kinds WHERE code='stablecoin') END"
     )
     ranking = folder / "ranking.csv"
     example = pathlib.Path("docs/kraken-m10/ranking.csv").read_text()
@@ -370,8 +354,16 @@ def check(folder, db, url, ws, base, router):
     incomplete = folder / "short.csv"
     incomplete.write_text("\n".join(ranking.read_text().splitlines()[:-1]))
     sync("apply", incomplete, "0", fail=True)
-    sync("preview", ranking, "0")
-    sync("apply", ranking, "0")
+    preview=json.loads(sync("preview", ranking, "0"))
+    body=dict(csv=ranking.read_text(),expected_revision=0)
+    assert call(base,"/api/v1/collection/selections/preview",body)==preview
+    assert [r["external_asset_id"] for r in preview["items"] if r["selected"]]==[f"A{i:02}" for i in [1,3,5,6,7,8,9,10,11,12]]
+    assert sql("SELECT count(*) FROM instrument_policy WHERE live_enabled OR sync_enabled")=="0"
+    call(base,"/api/v1/collection/selections/apply",dict(body,preview_id="stale"),409)
+    applied=call(base,"/api/v1/collection/selections/apply",dict(body,preview_id=preview["preview_id"]))
+    assert applied["revision"]==1
+    assert sql("SELECT count(*) FROM collection.selection_items WHERE selected")=="10"
+    assert sql("SELECT count(*) FROM instrument_policy WHERE live_enabled AND sync_enabled")=="10"
     sync("apply", ranking, "0", fail=True)
     sync("apply", ranking, "1")
     assert sql("SELECT revision FROM control") == "1"
@@ -635,6 +627,8 @@ if __name__ == "__main__":
         "postgres:17-alpine",
     )
     try:
+        from m11_fixture import connect_fixture
+        connect_fixture(db,reader=True)
         with (
             tempfile.TemporaryDirectory() as root,
             engine(pathlib.Path(root)) as (base, router, *_),

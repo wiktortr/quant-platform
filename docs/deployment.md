@@ -1,5 +1,7 @@
 # Linux and Docker deployment
 
+> M11 runtime and verification status are documented in the [runbook](catalog-m11/runbook.md). Earlier milestone sections describe their original baseline.
+
 MDSE runs as one owner of a local filesystem directory. REST is the only MVP
 network transport; the storage library remains usable directly. Use a Linux local
 filesystem with reliable file locking, atomic same-directory rename and file /
@@ -15,19 +17,18 @@ From the repository root, with Docker Engine and Compose installed/running:
 # Generate once for a fresh deployment. Keep the values for subsequent starts.
 export SYNC_PASSWORD="$(openssl rand -hex 24)"
 export LIVE_PASSWORD="$(openssl rand -hex 24)"
-export MARKET_API_TOKEN="$(openssl rand -hex 32)"
+export ENGINE_PASSWORD="$(openssl rand -hex 32)"
 docker compose -f infrastructure/compose/compose.yaml up --build -d --wait
 curl --fail http://127.0.0.1:8080/health/ready
-curl --fail -H "Authorization: Bearer $MARKET_API_TOKEN" http://127.0.0.1:8080/api/v1/storage/stats
+curl --fail http://127.0.0.1:8080/api/v1/storage/stats
 ```
 
-Compose requires a nonempty token; the application also validates bearer syntax.
-The sample uses a cryptographically generated token, never a checked-in credential.
+Compose needs three distinct URL-safe database passwords. HTTP permits all administrative writes without authentication. Keep the Docker network private and the published address on loopback.
 Use your secret manager for real deployments. Compose does not read the root
 `.env.example` automatically; exporting variables as above is sufficient. Docker
 administrators can inspect container environment, so restrict daemon access.
 Never paste `docker compose config` or complete container inspection/environment
-output into public logs because it can contain the token. Do not bake tokens into
+output into public logs because it can contain passwords. Do not bake credentials into
 images, build arguments or TOML files.
 
 The build context is `../..` relative to the Compose file, i.e. the repository root.
@@ -60,7 +61,7 @@ structured logs, disk space and authenticated inspection first.
 | Item | Default example |
 |---|---|
 | Host address | 127.0.0.1:8080 only |
-| Container listener | 0.0.0.0:8080, token required |
+| Container listener | 0.0.0.0:8080, private network required |
 | `MDSE_HTTP_PORT` | 8080 (host port only) |
 | `MDSE_IMAGE` | mdse:local |
 | Config mount | configs/production.toml → /etc/mdse/production.toml, read-only |
@@ -106,12 +107,12 @@ cargo run -p market-data-server --release -- --config configs/development.toml
 ```
 
 For direct Docker use with the embedded production config, create a named volume
-and supply the token. A fresh named volume inherits the image directory ownership:
+and supply a reachable MDSE_DATABASE_URL on an isolated network. A fresh named volume inherits the image directory ownership:
 
 ```sh
 docker build -t mdse:local -f infrastructure/docker/market-data-server/Dockerfile .
 docker volume create mdse-data
-docker run -d --name mdse --read-only --cap-drop ALL --security-opt no-new-privileges --memory 1g --cpus 2 --pids-limit 128 --stop-timeout 90 -p 127.0.0.1:8080:8080 -e MARKET_API_TOKEN --mount source=mdse-data,target=/var/lib/mdse mdse:local
+docker run -d --name mdse --read-only --cap-drop ALL --security-opt no-new-privileges --memory 1g --cpus 2 --pids-limit 128 --stop-timeout 90 -p 127.0.0.1:8080:8080 -e MDSE_DATABASE_URL -e MARKET__SERVER__ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true --mount source=mdse-data,target=/var/lib/mdse mdse:local
 ```
 
 For native Linux bind mounts, prepare a dedicated empty directory with UID/GID
@@ -159,15 +160,9 @@ not a tested backup rotation/restore service, replication or power-loss guarante
 
 ## Network and operations
 
-The sample publishes only localhost. Docker-network peers can reach the non-loopback
-container listener but must authenticate. For remote clients, terminate TLS at an
-externally managed reverse proxy and restrict its network access; tokens over plain
-HTTP are only suitable on an isolated trusted link/loopback. TLS/reverse-proxy
-provisioning is outside this milestone. Health is public and deliberately generic;
-metrics, writes, reads, inspection and OpenAPI require the configured credential.
-Never expose port 8080 publicly without an explicit authenticated/TLS deployment.
+The sample publishes only localhost. All Docker-network peers can access every endpoint without credentials. Isolate that network. Never publish port 8080 to untrusted clients.
 
-Use `/health/live`, `/health/ready`, authenticated `/metrics` and Storage Inspection
+Use `/health/live`, `/health/ready`, `/metrics` and Storage Inspection
 for operations. Error JSON and logs do not include storage paths/credentials.
 Monitor failures/backpressure, available disk/temporary and retired bytes, compression
 queue/failures and process health. A failure is not an implicit authorization to
@@ -186,7 +181,7 @@ sh scripts/m10_compose.sh
 python3 scripts/coverage.py
 ```
 
-The Docker smoke creates a unique Compose project and random token/localhost port.
+The Docker smoke creates a unique Compose project and random credentials/localhost port.
 It checks effective non-root UID, PID 1, health, read-only config/root, capabilities,
 authentication, exact signed i64/UTF-8 values, OpenAPI, flush, SIGTERM exit zero,
 container replacement and metadata/rows surviving on the same volume. Tail rows
@@ -250,6 +245,13 @@ default 30-second storage deadline on the development host.
 
 See the [M10 specification](milestones/m10.md). See the [operator guide](kraken-m10/operations.md) for deployment and current limitations.
 
-## M11 proposal
+## M11 implementation and remaining acceptance checks
 
-The [migration and rollback plan](catalog-m11/migration.md) requires a verified isolated copy and coordinated cutover. Continue using the current M10 deployment. Changing POSTGRES_DB alone does not migrate a populated volume.
+Follow the [migration and rollback plan](catalog-m11/migration.md) only during
+an authorized cutover. Both Compose variants use metadata. Dev starts only
+PostgreSQL. Full Compose waits for migration and server readiness and exposes
+only loopback HTTP. Keep PostgreSQL and ZeroMQ private. Regenerate RustRover
+profiles with distinct database credentials for the server and adapters.
+[ADR 0022](decisions/0022-m11-rest-access.md) removes HTTP authentication.
+Every client with network access can administer M11. Do not publish it to an
+untrusted network. The M10 commands above still require their existing credentials.

@@ -1,6 +1,6 @@
 //! HTTP/1 listener with bounded connections, headers and graceful draining.
 use crate::Config;
-use crate::http::{Application, Bearer};
+use crate::http::Application;
 use hyper_util::{
     rt::{TokioIo, TokioTimer},
     service::TowerToHyperService,
@@ -47,21 +47,78 @@ pub async fn serve(
 }
 pub async fn run(
     config: Config,
-    token: Option<Bearer>,
+
     shutdown: impl Future<Output = ()>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let host: std::net::IpAddr = config.server.host.parse()?;
     let port = u16::try_from(config.server.port)?;
     let settings = config.events.zeromq.clone();
-    let app = tokio::task::spawn_blocking(move || Application::open(config, token)).await??;
+    let mut listening: Option<TcpListener> = None;
+    tokio::pin!(shutdown);
+    let mut delay = 1;
+    let app = loop {
+        let cfg = config.clone();
+        let startup = tokio::task::spawn_blocking(move || {
+            Application::open(cfg, Some(market_metadata::Pool::new(10)?))
+        });
+        tokio::pin!(startup);
+        let result = loop {
+            if let Some(listener) = &listening {
+                tokio::select! {
+                    ()=&mut shutdown=>return Ok(()),
+                    r=&mut startup=>break r?,
+                    accepted=listener.accept()=>{startup_probe(accepted?.0).await;}
+                }
+            } else {
+                tokio::select! {
+                    ()=&mut shutdown=>return Ok(()),
+                    r=&mut startup=>break r?,
+                    ()=tokio::time::sleep(Duration::from_millis(250))=>{
+                        listening=Some(TcpListener::bind((host,port)).await?);
+                    }
+                }
+            }
+        };
+        match result {
+            Ok(app) => break app,
+            Err(_) => tracing::warn!("registry unavailable, waiting for verified metadata"),
+        }
+        if listening.is_none() {
+            listening = Some(TcpListener::bind((host, port)).await?);
+        }
+        let listener = listening.as_ref().ok_or("listener")?;
+        let retry = tokio::time::sleep(Duration::from_secs(delay));
+        tokio::pin!(retry);
+        loop {
+            tokio::select! {
+             ()=&mut shutdown=>return Ok(()),
+             ()=&mut retry=>break,
+             accepted=listener.accept()=>{startup_probe(accepted?.0).await;}
+            }
+        }
+        delay = (delay * 2).min(15);
+    };
     let publisher = crate::events::Publisher::start(settings, app.state.events.clone())?;
     app.state.engine.event_sink(Box::new(publisher))?;
+    crate::http::metadata::monitor(&app.state);
     let _ingest = crate::http::ingest::start(&app.state)?;
-    let listener = TcpListener::bind((host, port)).await?;
+    let listener = match listening {
+        Some(l) => l,
+        None => TcpListener::bind((host, port)).await?,
+    };
     tracing::info!("REST listener ready");
     let result = serve(listener, app, shutdown).await;
     tracing::info!("REST listener stopped");
     result
+}
+async fn startup_probe(mut socket: tokio::net::TcpStream) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let _=tokio::time::timeout(Duration::from_millis(300),async{
+ let mut b=[0;1024];
+ let n=socket.read(&mut b).await?;
+ let status=if b[..n].starts_with(b"GET /health/live "){"200 OK"}else{"503 Service Unavailable"};
+ socket.write_all(format!("HTTP/1.1 {status}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{{}}").as_bytes()).await
+ }).await;
 }
 pub async fn signal() {
     #[cfg(unix)]

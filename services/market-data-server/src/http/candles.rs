@@ -22,7 +22,7 @@ pub(super) fn failure(code: &str) -> Failure {
     };
     Failure::new(status, code, "Candle request failed validation")
 }
-fn etag(mut r: Response, n: u64) -> Result<Response, Failure> {
+pub(super) fn etag(mut r: Response, n: u64) -> Result<Response, Failure> {
     r.headers_mut().insert(
         header::ETAG,
         format!("\"{n}\"")
@@ -53,11 +53,21 @@ pub(super) fn registration(
     #[serde(deny_unknown_fields)]
     struct Input {
         uuid: String,
+        listing_id: Option<String>,
         price_scale: u8,
         quantity_scale: u8,
         candles: Option<Settings>,
     }
     let x: Input = json_body(body)?;
+    if let Some(listing) = &x.listing_id {
+        if listing != &x.uuid {
+            return Err(Failure::invalid("INVALID_UUID"));
+        }
+        s.metadata
+            .as_ref()
+            .ok_or_else(Failure::unavailable)?
+            .validate_listing(listing, x.price_scale, x.quantity_scale)?;
+    }
     let cfg = x
         .candles
         .map(|v| normalize(v, s.config.datasets.candles.max_intervals_per_instrument))
@@ -108,9 +118,12 @@ pub(super) fn route(
                 .and_then(|v| v.strip_suffix('"'))
                 .and_then(|v| v.parse().ok())
                 .ok_or_else(|| failure("PRECONDITION_FAILED"))?;
-            let cfg = s
-                .engine
-                .configure_candles(id(uuid)?, rev, json_body(body)?)?;
+            let cfg = if let Some(control) = &s.metadata {
+                control.configure(s, id(uuid)?, rev, json_body(body)?)?
+            } else {
+                s.engine
+                    .configure_candles(id(uuid)?, rev, json_body(body)?)?
+            };
             etag(ok(json!(cfg))?, cfg.revision)
         }
         ("POST", ["candles"]) => {
@@ -137,12 +150,14 @@ pub(super) fn route(
                     })
                 })
                 .collect::<Result<Vec<_>, _>>()?;
+            let _access = metadata::access(s, id(&input.instrument_id)?, true)?;
             let r = s.engine.import_candles(id(&input.instrument_id)?, rows)?;
             ok(
                 json!({"inserted":r.inserted,"updated":r.updated,"unchanged":r.unchanged,"durability":"buffered"}),
             )
         }
         ("PUT", ["storage", "trades", uuid, "coverage"]) => {
+            let _access = metadata::access(s, id(uuid)?, true)?;
             let e: DeclareCoverage = json_body(body)?;
             s.engine.declare_coverage(
                 id(uuid)?,
@@ -159,6 +174,7 @@ pub(super) fn route(
         ("POST", ["candles", uuid, "rebuild"]) => {
             let uid = id(uuid)?;
             s.engine.instrument_metadata(uid)?;
+            let _access = metadata::access(s, uid, true)?;
             let req: Rebuild = json_body(body)?;
             let d = interval(&req.interval)?;
             if req.from.0 >= req.to.0
